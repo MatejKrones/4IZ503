@@ -303,6 +303,164 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
 - Kontrola: skript vypsal 5 náhodných nehod (seed 42) k ověření v mapě. Autor následně potvrdil názvy krajů
   ke kódům 01, 04, 07 a 15 (viz sekce o kraji), které s polohami bodů souhlasí.
 
+
+
+
+
+
+## Rozhodnutí – časování počasí ČHMÚ
+
+Dokumentace ČHMÚ neuvádí, ke kterému dni patří hodnota denního prvku; časy v `DT` se liší (SRA, SCE 06:00 UTC; TMA, TMI 20:00 UTC; T, Fmax 00:00 UTC). Proto bylo časování ověřeno empiricky skriptem `src/07_test_weather_timing.py`:
+
+- Každé nehodě s `gps_ok` je přiřazena nejbližší stanice daného prvku do 30 km (vzdálenost v EPSG:5514). Použita je hodnota stanice s datem D-1, D a D+1 (D = datum nehody; 'D+1' = řádek `chmi_daily` s datem D+1).
+- Měří se, jak dobře varianta odliší nehody s hlášeným počasím (skupina 1) od nehod bez něj (skupina 2): podíl nehod s ukazatelem v obou skupinách, AUC (0,5 = žádný rozdíl, 1 = dokonalé rozlišení) a bodově-biseriální korelace *r*.
+- Všechny tři varianty se porovnávají na stejném souboru nehod (hodnota existuje ve všech třech). Nejlepší varianta má nejvyšší AUC; při rozdílu prvních dvou pod 0,005 je výsledek nejednoznačný.
+
+### SRA × déšť
+
+Ukazatel: SRA > 1 mm. Skupiny: p18 = 3, 4 (déšť) vs p18 = 1 (neztížené). Nehod ve skupinách: 6034 + 74922 (z 81614 nehod ve skupinách má 80956 stanici do 30 km a hodnotu ve všech třech variantách; medián vzdálenosti 3,1 km).
+
+| Den hodnoty | Podíl s ukazatelem – skupina 1 | Podíl s ukazatelem – skupina 2 | AUC | r |
+|---|---|---|---|---|
+| D-1 | 52,9 % | 22,5 % | 0,704 | 0,132 |
+| D+0 | 73,4 % | 20,5 % | 0,830 | 0,271 |
+| D+1 | 32,5 % | 23,6 % | 0,575 | 0,027 |
+
+Nejlepší varianta: **D+0** (AUC 0,830, druhá 0,704) – jednoznačné.
+
+Podle hodiny nehody (lokální čas; 68036 nehod se známým časem; AUC jednotlivých variant):
+
+| Hodiny | Nehod | z toho skupina 1 | AUC D-1 | AUC D | AUC D+1 |
+|---|---|---|---|---|---|
+| 0–5 | 4828 | 512 | 0,836 | 0,664 | 0,532 |
+| 6–11 | 22238 | 1684 | 0,785 | 0,815 | 0,535 |
+| 12–17 | 28063 | 2051 | 0,688 | 0,873 | 0,582 |
+| 18–23 | 12907 | 1362 | 0,606 | 0,872 | 0,604 |
+
+Pravidlo „před hranicí o den dřívější hodnota“ (AUC celkem):
+
+| Pravidlo | AUC |
+|---|---|
+| bez hranice (vždy D+0) | 0,837 |
+| před 6:00 D-1, jinak D+0 | 0,852 |
+| před 7:00 D-1, jinak D+0 | 0,855 |
+| před 8:00 D-1, jinak D+0 | 0,857 |
+| před 9:00 D-1, jinak D+0 | 0,857 |
+
+### SCE × sněžení
+
+Ukazatel: SCE > 0 cm. Skupiny: p18 = 5 (sněžení) vs p18 = 1 (neztížené). Nehod ve skupinách: 1098 + 74571 (z 76803 nehod ve skupinách má 75669 stanici do 30 km a hodnotu ve všech třech variantách; medián vzdálenosti 3,6 km).
+
+| Den hodnoty | Podíl s ukazatelem – skupina 1 | Podíl s ukazatelem – skupina 2 | AUC | r |
+|---|---|---|---|---|
+| D-1 | 32,9 % | 4,9 % | 0,639 | 0,079 |
+| D+0 | 68,4 % | 5,1 % | 0,816 | 0,169 |
+| D+1 | 85,2 % | 4,9 % | 0,905 | 0,278 |
+
+Nejlepší varianta: **D+1** (AUC 0,905, druhá 0,816) – jednoznačné.
+
+Podle hodiny nehody (lokální čas; 63155 nehod se známým časem; AUC jednotlivých variant):
+
+| Hodiny | Nehod | z toho skupina 1 | AUC D-1 | AUC D | AUC D+1 |
+|---|---|---|---|---|---|
+| 0–5 | 4420 | 123 | 0,623 | 0,943 | 0,908 |
+| 6–11 | 20761 | 304 | 0,609 | 0,836 | 0,869 |
+| 12–17 | 26251 | 353 | 0,676 | 0,825 | 0,924 |
+| 18–23 | 11723 | 242 | 0,638 | 0,723 | 0,926 |
+
+Pravidlo „před hranicí o den dřívější hodnota“ (AUC celkem):
+
+| Pravidlo | AUC |
+|---|---|
+| bez hranice (vždy D+1) | 0,907 |
+| před 6:00 D+0, jinak D+1 | 0,911 |
+| před 7:00 D+0, jinak D+1 | 0,913 |
+| před 8:00 D+0, jinak D+1 | 0,912 |
+| před 9:00 D+0, jinak D+1 | 0,914 |
+
+### SCE × sníh na vozovce
+
+Ukazatel: SCE > 0 cm. Skupiny: p16 = 5, 6, 8 (náledí/ujetý sníh, sněhová vrstva) vs p16 = 1, 2, 3 (suchý, mokrý). Nehod ve skupinách: 3045 + 79923 (z 84223 nehod ve skupinách má 82968 stanici do 30 km a hodnotu ve všech třech variantách; medián vzdálenosti 3,7 km).
+
+| Den hodnoty | Podíl s ukazatelem – skupina 1 | Podíl s ukazatelem – skupina 2 | AUC | r |
+|---|---|---|---|---|
+| D-1 | 38,1 % | 4,2 % | 0,670 | 0,217 |
+| D+0 | 63,9 % | 4,1 % | 0,800 | 0,313 |
+| D+1 | 69,4 % | 4,0 % | 0,830 | 0,378 |
+
+Nejlepší varianta: **D+1** (AUC 0,830, druhá 0,800) – jednoznačné.
+
+### TMI × náledí/námraza
+
+Ukazatel: TMI < 0 °C. Skupiny: p16 = 5, 6, 9 (náledí, ujetý sníh, námraza) vs p16 = 1, 2, 3 (suchý, mokrý). Nehod ve skupinách: 2776 + 80650 (z 83881 nehod ve skupinách má 83426 stanici do 30 km a hodnotu ve všech třech variantách; medián vzdálenosti 5,0 km).
+
+| Den hodnoty | Podíl s ukazatelem – skupina 1 | Podíl s ukazatelem – skupina 2 | AUC | r |
+|---|---|---|---|---|
+| D-1 | 89,3 % | 22,1 % | 0,896 | 0,260 |
+| D+0 | 94,7 % | 22,3 % | 0,905 | 0,260 |
+| D+1 | 88,3 % | 22,3 % | 0,890 | 0,250 |
+
+Nejlepší varianta: **D+0** (AUC 0,905, druhá 0,896) – jednoznačné.
+
+### T × náledí/námraza (doplňující test)
+
+Ukazatel: T < 0 °C. Skupiny: p16 = 5, 6, 9 vs p16 = 1, 2, 3. Nehod ve skupinách: 2776 + 80650 (z 83881 nehod ve skupinách má 83426 stanici do 30 km a hodnotu ve všech třech variantách; medián vzdálenosti 5,0 km).
+
+| Den hodnoty | Podíl s ukazatelem – skupina 1 | Podíl s ukazatelem – skupina 2 | AUC | r |
+|---|---|---|---|---|
+| D-1 | 66,1 % | 8,6 % | 0,922 | 0,272 |
+| D+0 | 71,6 % | 8,5 % | 0,929 | 0,273 |
+| D+1 | 60,8 % | 8,9 % | 0,914 | 0,264 |
+
+Nejlepší varianta: **D+0** (AUC 0,929, druhá 0,922) – jednoznačné.
+
+### TMA × náledí/námraza (doplňující test)
+
+Ukazatel: TMA < 0 °C. Skupiny: p16 = 5, 6, 9 vs p16 = 1, 2, 3. Nehod ve skupinách: 2776 + 80650 (z 83881 nehod ve skupinách má 83426 stanici do 30 km a hodnotu ve všech třech variantách; medián vzdálenosti 5,0 km).
+
+| Den hodnoty | Podíl s ukazatelem – skupina 1 | Podíl s ukazatelem – skupina 2 | AUC | r |
+|---|---|---|---|---|
+| D-1 | 26,0 % | 2,6 % | 0,914 | 0,266 |
+| D+0 | 28,6 % | 2,4 % | 0,933 | 0,279 |
+| D+1 | 26,7 % | 2,6 % | 0,922 | 0,272 |
+
+Nejlepší varianta: **D+0** (AUC 0,933, druhá 0,922) – jednoznačné.
+
+### Fmax × nárazový vítr (doplňující test)
+
+Ukazatel: (jen AUC). Skupiny: p18 = 7 (nárazový vítr) vs p18 = 1 (neztížené). Nehod ve skupinách: 70 + 75162 (z 75611 nehod ve skupinách má 75232 stanici do 30 km a hodnotu ve všech třech variantách; medián vzdálenosti 5,7 km).
+
+| Den hodnoty | Podíl s ukazatelem – skupina 1 | Podíl s ukazatelem – skupina 2 | AUC | r |
+|---|---|---|---|---|
+| D-1 | – | – | 0,656 | 0,019 |
+| D+0 | – | – | 0,929 | 0,064 |
+| D+1 | – | – | 0,741 | 0,028 |
+
+Nejlepší varianta: **D+0** (AUC 0,929, druhá 0,741) – jednoznačné.
+
+### Rozhodnutí o posunu dne
+
+Parametry (`PROMENNE` v `src/weather_params.py`): k nehodě ze dne D se přiřadí hodnota ČHMÚ s datem D + posun; u proměnné s ranní hranicí a nehody s hodinou (lokální čas) menší než hranice se posun sníží o 1. Nehody s neznámým časem (`hodina` = NA, 13 433) hranici nedostanou (platí základní posun).
+
+| Sloupec | Prvek | Posun | Ranní hranice | Podklad testu |
+|---|---|---|---|---|
+| `teplota_prum` | T | D+0 | – | T × náledí/námraza: nejlepší D+0 (doplňující test) |
+| `teplota_min` | TMI | D+0 | – | TMI × náledí/námraza: nejlepší D+0 |
+| `teplota_max` | TMA | D+0 | – | TMA × náledí/námraza: nejlepší D+0 (doplňující test) |
+| `srazky_mm` | SRA | D+0 | před 8:00 posun −1 | SRA × déšť: nejlepší D+0 |
+| `snih_cm` | SCE | D+1 | – | SCE × sněžení: nejlepší D+1; SCE × sníh na vozovce: nejlepší D+1 |
+| `snih_rano_cm` | SCE | D+0 | před 8:00 posun −1 | SCE × sněžení: nejlepší D+1; SCE × sníh na vozovce: nejlepší D+1 |
+| `vitr_max` | Fmax | D+0 | – | Fmax × nárazový vítr: nejlepší D+0 (doplňující test) |
+
+Závěry z testu:
+
+- **SRA:** očekávání, že nejlépe odliší varianta D+1, se nepotvrdilo. Nejlepší je D (AUC 0,830), D+1 je téměř bez účinku (0,575). Rozdělení podle hodiny ukazuje, že hodnota s datem D platí pro období od rána dne D do rána dne D+1: u nehod po 8. hodině vychází nejlépe D, u nehod v noci a brzy ráno D-1. To odpovídá měření v 06:00 UTC (7:00 v zimě, 8:00 v létě). Hodnota je tedy úhrn za den D, ale nese datum začátku intervalu, ne jeho konce (to je výklad z dat, dokumentace ČHMÚ to neuvádí).
+- **SCE:** stav sněhové pokrývky při ranním měření. Nejlépe odliší D+1 (ranní měření po nehodě; AUC 0,905 u sněžení, 0,830 u sněhu na vozovce), D je horší (0,816, 0,800). U nehod 0–5 hodin je naopak lepší D (měření ráno téhož dne je už po nehodě). Pro sníh se ukládají dvě proměnné: `snih_cm` (D+1, pro popisnou analýzu) a `snih_rano_cm` (D, před 8:00 D-1; poslední ranní měření před nehodou, bez informace z budoucnosti, pro predikci). Hranice podle hodiny u D+1 by zlepšila AUC jen o 0,005, proto se u `snih_cm` nezavádí.
+- **TMI, TMA, T:** nejlepší je D, ale rozdíly mezi variantami jsou malé (AUC 0,89–0,93), protože teplota v sousedních dnech silně koreluje; test tedy potvrzuje D, nerozlišuje ho ostře od D-1 a D+1.
+- **Fmax (slabě ověřený):** nejlepší je D (AUC 0,929), ale skupina nárazového větru má jen 70 nehod, závěr je jen orientační.
+- Hodnoty D+1 u SCE a D-1 u nočních SRA používají měření po nehodě, resp. z období před ní; při využití pro predikci (ne pro popis) je nutné s tím počítat.
+- Nic se zatím nespojuje: výsledek je jen doporučení pro krok spojení nehod s počasím.
+
 ## Mapování názvů sloupců
 
 Vygenerováno skripty `src/04_clean_pcr.py` a `src/05_coordinates.py` ze souboru `data/interim/column_map.csv`. Názvy sloupců ve výstupech jsou čitelné (snake_case); kód PČR zůstává jen v sloupcích `<název>_kod` a v metadatech parquetu (`pcr_column`, `description`). Typy sloupců se zatím nemění (z PČR je všechno text).
