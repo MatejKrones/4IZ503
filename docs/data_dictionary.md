@@ -172,7 +172,7 @@ jedna řádka = souřadnice a místopis jedné nehody. Řádků: 85518, sloupců
 
 ## Rozhodnutí o čištění
 
-Rozhodnutí z konzultace nad daty. Stav: **rozhodnuto, zatím neimplementováno** (provede skript
+Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
 `src/04_clean_pcr.py`). Čísla níže byla ověřena v surových datech.
 
 ### Čas nehody (`p2b`)
