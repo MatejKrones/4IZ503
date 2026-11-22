@@ -245,5 +245,60 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
 ### Sloupce vyřazené ze zpracování (nejsou v číselníku, nelze je interpretovat)
 `nehody`: `p38`; `vozidla`: `p48b`, `p55b`, `p56`; `gps`: `h`, `i`, `j`, `k`.
 
-### Odloženo
-Souřadnice `d`, `e` (souřadnicový systém není v číselníku) se řeší v samostatném kroku.
+### Kraj (`p4a`) – domněnka, číselník krajů PČR chybí
+- Číselník u `p4` říká „podle číselníku krajů“, ale kódy v XLSX uvedeny nejsou. Oficiální číselník
+  jsem nenašel: stránka statistik 2025 (`Data za rok 2025`, `Položky formuláře`, měsíční PDF), archiv PČR,
+  stránka Statistiky dopravních nehod (kraje jen jménem „VÚSC – <kraj>“, bez kódů), Dopravní nehody v mapě
+  a web CDV `nehody.cdv.cz` (kraje filtruje jménem) kódy nezveřejňují; katalog otevřených dat PČR
+  (`policie.gov.cz/opendata/catalogue`) vrací 404.
+- Autor potvrdil kódy **01 = Středočeský, 04 = Ústecký, 07 = Moravskoslezský, 15 = Zlínský**.
+  Ostatní kódy jsou přiřazeny podle mediánu polohy nehod (krok 05) a jsou to **domněnka odvozená z dat**:
+
+  | `p4a` | Nehod | Medián lat, lon | Kraj | Zdroj přiřazení |
+  |---|---|---|---|---|
+  | 00 | 11 014 | 50,08, 14,44 | Hl. m. Praha | z polohy |
+  | 01 | 13 857 | 50,05, 14,64 | Středočeský | potvrdil autor |
+  | 02 | 4 778 | 49,06, 14,47 | Jihočeský | z polohy |
+  | 03 | 4 791 | 49,73, 13,36 | Plzeňský | z polohy |
+  | 04 | 8 559 | 50,59, 13,86 | Ústecký | potvrdil autor |
+  | 05 | 4 422 | 50,35, 15,85 | Královéhradecký | z polohy |
+  | 06 | 5 567 | 49,17, 16,62 | Jihomoravský | z polohy |
+  | 07 | 9 199 | 49,81, 18,26 | Moravskoslezský | potvrdil autor |
+  | 14 | 5 524 | 49,59, 17,23 | Olomoucký | z polohy |
+  | 15 | 3 461 | 49,22, 17,66 | Zlínský | potvrdil autor |
+  | 16 | 3 607 | 49,41, 15,64 | Vysočina | z polohy |
+  | 17 | 3 734 | 49,97, 15,97 | Pardubický | z polohy |
+  | 18 | 4 636 | 50,74, 15,06 | Liberecký | z polohy |
+  | 19 | 2 365 | 50,19, 12,72 | Karlovarský | z polohy |
+
+  (Počty a mediány jsou jen pro nehody s `gps_ok = True`; 4 nehody s nulovými souřadnicemi, všechny s kódem 07, v nich nejsou, celkem má kód 07 9 203 nehod.)
+- Sloupec `p4a_popis` obsahuje název kraje; popis sloupce v metadatech parquetu tuto domněnku uvádí.
+- Ověření rozpětí (nehody s `gps_ok = True`, vzdálenost bodu od mediánu polohy jeho kódu `p4a`):
+  - 37 z 85 514 nehod (0,04 %) leží dál než 100 km od mediánu svého kódu, 27 dál než 150 km;
+    ostatních 99,96 % je blíž. Mediány vzdálenosti jsou 5 až 37 km, 95. percentil 12 až 69 km.
+  - 31 z 37 vzdálených bodů má `p4a = 06` (Jihomoravský); u 30 z nich je `p4b = 01` a `p4c = 12`
+    (tuto kombinaci má celkem 181 nehod). Leží 101 až 276 km od mediánu kódu 06, rozptýleně
+    (lat 49,05–50,8), a `p1` se u nich vždy začíná jiným kódem než 06 (00: 15×, 07: 5×, 04: 4×,
+    02: 3×, 01: 3×, 18: 1×). Může jít o chybu v `p4a` nebo v souřadnicích, nebo o útvar, který
+    eviduje nehody mimo svůj kraj; příčinu jsem neověřoval.
+  - Zbylých 6 vzdálených bodů je roztroušeno (kódy 00, 01, 04, 16), vždy maximálně 340 km.
+  - `p1[:2]` se liší od `p4a` u 483 nehod (0,56 %); nejčastěji `p1` 01 → `p4a` 04 (103), 00 → 01 (83)
+    a 07 → 14 (75). U těchto nehod leží bod blíž ke středu kraje podle `p4a` v 280 případech a blíž
+    ke středu kraje podle `p1` ve 203 případech (středy z nehod, kde se oba kódy shodují), `p4a` tedy
+    není jednoznačně horší. Vysvětlení (např. nehoda registrovaná útvarem sousedního kraje) je jen
+    domněnka.
+  - Závěr: `p4a` lze použít jako kraj nehody; chybné hodnoty se týkají nanejvýš desítek až stovek
+    záznamů (0,04 % výrazně, 0,56 % mírně nesouladné s `p1`). Žádný záznam se kvůli tomu neupravuje.
+
+### Souřadnice (krok 05, `src/05_coordinates.py`)
+- Sloupce `d`, `e` jsou S-JTSK v metrech v konvenci EPSG:5514 (záporné hodnoty). Podle rozsahů je
+  **`e` osa východ (x)** (−899 708 až −433 562) a **`d` osa sever (y)** (−1 219 919 až −938 021). Číselník
+  je označuje opačně (`d` = „X“, `e` = „Y“), nejspíš katastrální pojmenování S-JTSK.
+- Ověření pořadí: při (východ = `e`, sever = `d`) leží v obdélníku ČR 85 514 z 85 514 bodů, při opačném
+  pořadí 0 (`pyproj` očekává pro EPSG:5514 pořadí východ, sever).
+- Převod do WGS84 (`lat`, `lon`). `gps_ok = False` u 4 nehod s nulovými souřadnicemi (`d = e = 0`);
+  řádky se nezahazují, `lat` a `lon` jsou u nich NA. Mimo hrubý obdélník ČR (lat 48,5–51,1; lon 12,0–18,9)
+  nebyl žádný bod; přesná hranice ČR se nepoužívá (nemáme polygon).
+- Výstup: `data/interim/pcr_nehody_geo.parquet` (nehody + `sjtsk_vychod_m`, `sjtsk_sever_m`, `lat`, `lon`, `gps_ok`).
+- Kontrola: skript vypsal 5 náhodných nehod (seed 42) k ověření v mapě. Autor následně potvrdil názvy krajů
+  ke kódům 01, 04, 07 a 15 (viz sekce o kraji), které s polohami bodů souhlasí.

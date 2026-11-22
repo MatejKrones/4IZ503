@@ -13,6 +13,7 @@ nehody
   skoda_mimo_vozidla_kc = skoda_kc - skoda_vozidla_kc (záporné -> NA)
   a skoda_mimo_vozidla (bool) = skoda_mimo_vozidla_kc > 0,
 - popisky kódů p15, p27 (kód mimo číselník -> "mimo číselník (<kód>)"),
+- popisek kraje p4a_popis (přiřazení kódů ke krajům je domněnka, v číselníku PČR není),
 - sloupec p38 se zahodí (není v číselníku).
 vozidla
 - p53 (stokoruny) -> skoda_vozidla_kc = p53 * 100, původní p53 se zahodí,
@@ -37,6 +38,16 @@ INTERIM = Path("data/interim")
 CISELNIK = Path("data/raw/pcr/Položky_formuláře_WEB_aktualizace.xlsx")
 
 MAX_NESOULAD_P14 = 5  # kolik nehod s p14 = 0 a součtem škod vozidel > 0 ještě tolerujeme
+
+# Kódy krajů p4a. DOMĚNKA: číselník krajů PČR není v XLSX ani na webu PČR (hledáno).
+# Kódy 01, 04, 07, 15 potvrdil autor; ostatní jsou přiřazeny podle mediánu polohy nehod
+# (viz docs/data_dictionary.md, sekce "Kraj p4a").
+P4A_KRAJ = {
+    "00": "Hl. m. Praha", "01": "Středočeský kraj", "02": "Jihočeský kraj", "03": "Plzeňský kraj",
+    "04": "Ústecký kraj", "05": "Královéhradecký kraj", "06": "Jihomoravský kraj",
+    "07": "Moravskoslezský kraj", "14": "Olomoucký kraj", "15": "Zlínský kraj",
+    "16": "Kraj Vysočina", "17": "Pardubický kraj", "18": "Liberecký kraj", "19": "Karlovarský kraj",
+}
 
 
 # ---------------------------------------------------------------- číselník (popisky kódů)
@@ -87,6 +98,8 @@ VLASTNI_POPISY = {
     "skoda_mimo_vozidla_kc": "skoda_kc minus skoda_vozidla_kc v Kč; škoda mimo vozidla, "
                              "obsah p14 nad rámec vozidel číselník neuvádí",
     "skoda_mimo_vozidla": "škoda mimo vozidla; True = skoda_mimo_vozidla_kc > 0",
+    "p4a_popis": "kraj podle kódu p4a; přiřazení kódů ke krajům NENÍ v číselníku PČR (domněnka: "
+                 "kódy 01, 04, 07, 15 potvrdil autor, ostatní odvozeny z polohy nehod)",
     "p15_popis": "popisek kódu p15 z číselníku; neznámý kód = 'mimo číselník (kód)'",
     "p27_popis": "popisek kódu p27 z číselníku; neznámý kód = 'mimo číselník (kód)'",
     "p44_popis": "popisek kódu p44 z číselníku; neznámý kód = 'mimo číselník (kód)'",
@@ -185,6 +198,7 @@ rozdil = nehody["skoda_kc"] - nehody["skoda_vozidla_kc"]
 nehody["skoda_mimo_vozidla_kc"] = rozdil.where(rozdil >= 0)
 nehody["skoda_mimo_vozidla"] = (nehody["skoda_mimo_vozidla_kc"] > 0).astype("boolean")
 
+pridej_popisek(nehody, "p4a", P4A_KRAJ)
 pridej_popisek(nehody, "p15", popisky["p15"])
 pridej_popisek(nehody, "p27", popisky["p27"])
 
