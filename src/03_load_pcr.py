@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from etl_checks import uloz_kontroly  # kontrolní čísla kroku do data/interim/checks_03_load_pcr.json
+
 VSTUP = Path("data/raw/pcr/data2025")
 VYSTUP = Path("data/interim")
 
@@ -46,7 +48,9 @@ def nacti_html_tabulku(cesta: Path) -> pd.DataFrame:
         # řádek má o 1 buňku víc než hlavička -> poslední (prázdnou) zahodíme
         assert len(bunky) == len(hlavicka) + 1 and bunky[-1] == "", "neočekávaná struktura řádku"
         data.append([b.strip() for b in bunky[:-1]])
-    return pd.DataFrame(data, columns=hlavicka)
+    df = pd.DataFrame(data, columns=hlavicka)
+    df.attrs["radku_zdroj"] = len(radky) - 1  # datových řádků ve zdroji (bez hlavičky)
+    return df
 
 
 VYSTUP.mkdir(parents=True, exist_ok=True)
@@ -67,3 +71,11 @@ for nazev in ("nehody", "gps"):
     print(f"duplicitní p1 v {nazev}: {tabulky[nazev]['p1'].duplicated().sum()}")
 print("duplicitní (p1, id_vozidla) ve vozidlech:",
       tabulky["vozidla"].duplicated(["p1", "id_vozidla"]).sum())
+
+uloz_kontroly("03_load_pcr", {
+    "tabulky": {nazev: {"zdroj": df.attrs["radku_zdroj"], "vystup": len(df), "sloupcu": df.shape[1],
+                        "unikatnich_p1": df["p1"].nunique(), "p1_mimo_nehody": int((~df["p1"].isin(nehody_p1)).sum())}
+                for nazev, df in tabulky.items()},
+    "duplicitni_p1": {nazev: int(tabulky[nazev]["p1"].duplicated().sum()) for nazev in ("nehody", "gps")},
+    "duplicitni_p1_id_vozidla_ve_vozidlech": int(tabulky["vozidla"].duplicated(["p1", "id_vozidla"]).sum()),
+})

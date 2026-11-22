@@ -8,5 +8,7 @@ data/processed/
 .DS_Store
 data/interim/
 
-# RÚIAN (ČÚZK) – 1.zip má cca 250 MB, rozbalené 585 MB; stažení viz README
-data/raw/geo/
+# RÚIAN (ČÚZK) – 1.zip má cca 250 MB, rozbalené 585 MB; stažení viz README.
+# Do gitu patří jen vrstva okresů (data/raw/geo/okresy/), ostatní je ignorováno.
+data/raw/geo/*
+!data/raw/geo/okresy/

@@ -28,6 +28,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from pyproj import CRS, Transformer
 
+from etl_checks import uloz_kontroly  # kontrolní čísla do data/interim/checks_07_join_weather.json
 from weather_params import MAX_VZDALENOST_KM, PROMENNE  # sdílené parametry (src/weather_params.py)
 
 INTERIM = Path("data/interim")
@@ -191,3 +192,12 @@ zprava += ["", "## Poznámky k použití", "",
            "vzdálenost je proto uložena ke každé hodnotě.", ""]
 REPORT.write_text("\n".join(zprava), encoding="utf-8")
 print(f"\nZpráva zapsána do {REPORT}")
+
+uloz_kontroly("07_join_weather", {
+    "tabulky": {"nehody": {"vstup": n, "vystup": len(vystup), "sloupcu": vystup.shape[1]}},
+    "duplicitni_id_nehody": int(vystup["id_nehody"].duplicated().sum()),
+    "gps_ok": int(ok.sum()), "gps_ne": int((~ok).sum()), "max_vzdalenost_km": MAX_VZDALENOST_KM,
+    "promenne": kontroly,
+    "posun_dne_nehod": pouzite_posuny,
+    "auc_kontrola": [{"sloupec": r[0], "skupiny": r[1], "n_skupina1": r[2], "n_skupina2": r[3], "auc": r[4]} for r in radky_auc],
+})

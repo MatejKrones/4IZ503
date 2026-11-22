@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 from pyproj import CRS, Transformer
 
+from etl_checks import uloz_kontroly  # kontrolní čísla do data/interim/checks_07_test_weather_timing.json
 from weather_params import MAX_VZDALENOST_KM, PROMENNE  # sdílené parametry (src/weather_params.py)
 
 INTERIM = Path("data/interim")
@@ -250,7 +251,20 @@ radky += ["",
 puvodni = DOKUMENTACE.read_text(encoding="utf-8")
 puvodni = re.sub(r"\n## Rozhodnutí – časování počasí ČHMÚ.*?(?=\n## |\Z)", "", puvodni, flags=re.S).rstrip()
 pozice = puvodni.find("\n## Mapování názvů sloupců")  # sekci vložíme před mapování, ať zůstane na konci
-sekce = "\n" + "\n".join(radky)
-DOKUMENTACE.write_text((puvodni[:pozice] + "\n" + sekce + puvodni[pozice:] if pozice >= 0 else puvodni + "\n" + sekce) + "\n",
-                       encoding="utf-8")
+sekce = "\n".join(radky).rstrip() + "\n"
+# mezi sekcemi vždy jeden prázdný řádek (bez rstrip by se při každém běhu přidal další)
+nova = (puvodni[:pozice].rstrip() + "\n\n" + sekce + puvodni[pozice:] if pozice >= 0
+        else puvodni.rstrip() + "\n\n" + sekce)
+DOKUMENTACE.write_text(nova.rstrip() + "\n", encoding="utf-8")
 print(f"\nSekce zapsána do {DOKUMENTACE}")
+
+uloz_kontroly("07_test_weather_timing", {
+    "max_vzdalenost_km": MAX_VZDALENOST_KM,
+    "vysledky": vysl.merge(pok[["test", "poz", "neg"]], on="test"),
+    "pokryti": pok,
+    "nejlepsi_posun": {t["nazev"]: {"posun": doporuceni[t["nazev"]][0], "jednoznacne": bool(doporuceni[t["nazev"]][1]),
+                                    "auc": doporuceni[t["nazev"]][2], "auc_druha": doporuceni[t["nazev"]][3],
+                                    "hlavni_test": t["hlavni"]} for t in TESTY},
+    "podle_hodiny": {nazev: {"nehod_se_zname_hodinou": n_h, "bloky": bl, "pravidla": hr}
+                     for nazev, (bl, hr, n_h) in hodinove.items()},
+})

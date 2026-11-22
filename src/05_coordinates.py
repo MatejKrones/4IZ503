@@ -26,6 +26,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from pyproj import CRS, Transformer
 
+from etl_checks import uloz_kontroly  # kontrolní čísla kroku do data/interim/checks_05_coordinates.json
+
 INTERIM = Path("data/interim")
 MAPA_CSV = INTERIM / "column_map.csv"
 DOKUMENTACE = Path("docs/data_dictionary.md")
@@ -157,3 +159,14 @@ for _, r in vzorek.iterrows():
     cislo = r["cislo_komunikace"] if r["cislo_komunikace"] else "-"
     print(f"{r['id_nehody']} | {r['datum']} | lat, lon: {r['lat']:.6f}, {r['lon']:.6f} | kraj: {r['kraj']} "
           f"({r['kraj_kod']}) | komunikace: {r['druh_komunikace']}, číslo {cislo}")
+
+uloz_kontroly("05_coordinates", {
+    "tabulky": {"nehody": {"vstup": n_vstup, "vystup": len(geo), "sloupcu": geo.shape[1]},
+                "gps": {"vstup": len(gps), "vystup": len(gps)}},
+    "duplicitni_id_nehody": int(geo["id_nehody"].duplicated().sum()),
+    "gps_ok": int(geo["gps_ok"].sum()), "gps_ne": int((~geo["gps_ok"]).sum()),
+    "nulova_souradnice": int(nula.sum()), "mimo_obdelnik_cr": int((~nula & ~gps["gps_ok"]).sum()),
+    "osy": {"v_cr_vychod_e_sever_d": int(vcr_a), "v_cr_opacne_poradi": int(vcr_b), "bodu_celkem": int(pouzitelne.sum())},
+    "rozsah_lat": [float(ok["lat"].min()), float(ok["lat"].max())],
+    "rozsah_lon": [float(ok["lon"].min()), float(ok["lon"].max())],
+})

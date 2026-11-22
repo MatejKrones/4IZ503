@@ -14,7 +14,7 @@ v Pythonu (CleverMiner a další interpretovatelné metody).
 | [Policie ČR – statistiky dopravní nehodovosti 2025](https://policie.gov.cz/statistiky-dopravni-nehodovosti-za-rok-2025) | Záznamy o nehodách 2025 + číselník položek formuláře | `data/raw/pcr/` | ručně: [data 2025 (RAR)](https://policie.gov.cz/documents/data2025?disposition=attachment), [položky formuláře (XLSX)](https://policie.gov.cz/documents/polozkyformularewebaktualizace-2?disposition=attachment) |
 | [ČHMÚ – otevřená klimatologická data](https://opendata.chmi.cz/meteorology/climate/historical_csv/) | Metadata stanic + denní teplota, srážky, sníh, vítr za rok 2025 | `data/raw/chmi/` | skriptem `src/01_download_chmi.py` |
 | [ČSÚ – počet obyvatel v obcích k 1. 1. 2025](https://csu.gov.cz/produkty/pocet-obyvatel-v-obcich-rlm0s92pwn) | Počet obyvatel okresů a krajů (`1300722501.xlsx`) a obcí (`1300722503.xlsx`) | `data/raw/csu/` | ručně (XLSX za okresy a za obce) |
-| [ČÚZK – RÚIAN, vybraná data pro stát (SHP)](https://services.cuzk.cz/shp/stat/epsg-5514/) | Hranice okresů, krajů, obcí a dalších územních jednotek (polygony, EPSG:5514) | `data/raw/geo/` | ručně, viz [Stažení RÚIAN](#stažení-rúian-hranice-okresů) (250 MB, není v gitu) |
+| [ČÚZK – RÚIAN, vybraná data pro stát (SHP)](https://services.cuzk.cz/shp/stat/epsg-5514/) | Hranice okresů, krajů, obcí a dalších územních jednotek (polygony, EPSG:5514) | `data/raw/geo/` | vrstva okresů je v gitu (`data/raw/geo/okresy/`); celý archiv (250 MB, není v gitu) viz [Stažení RÚIAN](#stažení-rúian-hranice-okresů) |
 
 Všechna data jsou veřejná, anonymní a neobsahují osobní údaje.
 
@@ -26,13 +26,13 @@ Všechna data jsou veřejná, anonymní a neobsahují osobní údaje.
 │   │   ├── pcr/        #   Policie ČR (HTML tabulky s příponou .xls) + číselník
 │   │   ├── chmi/       #   ČHMÚ (meta1.csv, stations.csv, daily/<prvek>/*.csv)
 │   │   ├── csu/        #   ČSÚ (počet obyvatel okresů a obcí)
-│   │   └── geo/        #   RÚIAN shapefile (není v gitu, viz níže)
+│   │   └── geo/        #   RÚIAN: okresy/ (v gitu), zbytek archivu 1/ (není v gitu, viz níže)
 │   ├── interim/        # výstupy ETL kroků (parquet, csv; není v gitu)
-│   └── processed/      # finální datasety (není v gitu)
-├── src/                # skripty 00–08 (jeden krok = jeden skript) + weather_params.py
+│   └── processed/      # datový model – hvězdicové schéma, parquet + CSV (není v gitu)
+├── src/                # skripty 00–10 (jeden krok = jeden skript), run_etl.py, weather_params.py, etl_checks.py
 ├── notebooks/          # data science (CleverMiner, profilování)
 ├── powerbi/            # Power BI soubor (.pbix)
-├── docs/               # datový slovník, reporty, log použití AI
+├── docs/               # datový slovník, reporty, diagram workflow, log použití AI
 ├── requirements.txt
 └── README.md
 ```
@@ -47,7 +47,7 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Skripty 00–08 používají `pandas`, `pyarrow`, `openpyxl`, `geopandas` (s `pyogrio`) a `pyproj`
+Skripty 00–10 používají `pandas`, `pyarrow`, `openpyxl`, `geopandas` (s `pyogrio`) a `pyproj`
 (vyzkoušeno s pandas 2.3.3, pyarrow 26, geopandas 1.2, pyproj 3.7). Ostatní balíčky
 v `requirements.txt` jsou pro další kroky.
 
@@ -56,9 +56,12 @@ v `requirements.txt` jsou pro další kroky.
 
 ## Stažení RÚIAN (hranice okresů)
 
-Krok 08 potřebuje hranice okresů a krajů z RÚIAN. Zdroj: Zeměměřický úřad (ČÚZK), „Vybraná data RÚIAN
-poskytovaná pro stát ve formátu SHP“ (souřadnicový systém S-JTSK, EPSG:5514). Archiv `1.zip` má asi
-**250 MB** (po rozbalení asi 585 MB), proto **není v gitu** (`data/raw/geo/` je v `.gitignore`).
+Krok 08 potřebuje hranice okresů z RÚIAN. **Vrstva okresů (`OKRESY_P.*`, 13 MB) je součástí repozitáře**
+v `data/raw/geo/okresy/`, takže pro reprodukci projektu se nic stahovat nemusí.
+
+Celý archiv RÚIAN (Zeměměřický úřad, ČÚZK, „Vybraná data RÚIAN poskytovaná pro stát ve formátu SHP“, S-JTSK,
+EPSG:5514) má asi **250 MB** (po rozbalení asi 585 MB), proto **není v gitu** (`data/raw/geo/` je v `.gitignore`
+kromě složky `okresy/`). Je potřeba jen k aktualizaci vrstvy okresů nebo pro jiné vrstvy (obce, kraje, katastry).
 
 macOS / Linux:
 
@@ -66,7 +69,8 @@ macOS / Linux:
 mkdir -p data/raw/geo
 curl -L -o data/raw/geo/1.zip https://services.cuzk.cz/shp/stat/epsg-5514/1.zip
 unzip -q data/raw/geo/1.zip -d data/raw/geo/1
-rm data/raw/geo/1.zip              # archiv už není potřeba
+rm data/raw/geo/1.zip                                   # archiv už není potřeba
+mkdir -p data/raw/geo/okresy && cp data/raw/geo/1/OKRESY_P.* data/raw/geo/okresy/   # aktualizace vrstvy okresů
 ```
 
 Windows (PowerShell):
@@ -76,18 +80,26 @@ New-Item -ItemType Directory -Force data\raw\geo
 Invoke-WebRequest https://services.cuzk.cz/shp/stat/epsg-5514/1.zip -OutFile data\raw\geo\1.zip
 Expand-Archive data\raw\geo\1.zip -DestinationPath data\raw\geo\1
 Remove-Item data\raw\geo\1.zip
+New-Item -ItemType Directory -Force data\raw\geo\okresy; Copy-Item data\raw\geo\1\OKRESY_P.* data\raw\geo\okresy\
 ```
 
-Po rozbalení musí existovat soubory `OKRESY_P.shp` a `VUSC_P.shp` (včetně `.dbf`, `.shx`, `.prj`, `.cpg`);
-skript je hledá rekurzivně v `data/raw/geo/`, na přesné cestě nezáleží. Z 12 vrstev (`OKRESY_P`, `VUSC_P`,
-`OBCE_P`, `KATUZE_P`, …) se používají jen `OKRESY_P` (77 okresů, Praha jako jeden okres) a `VUSC_P` (14 krajů);
-zbytek lze smazat, pokud je potřeba ušetřit místo. Stránka s odkazem ke stažení:
-<https://services.cuzk.cz/shp/stat/epsg-5514/>.
+Archiv obsahuje 12 vrstev (`OKRESY_P`, `VUSC_P`, `OBCE_P`, `KATUZE_P`, …); projekt používá jen `OKRESY_P`
+(77 okresů, Praha jako jeden okres). Názvy krajů se berou z ČSÚ podle kódu NUTS 3 okresu, vrstva `VUSC_P` se
+nepoužívá. Stránka se stažením: <https://services.cuzk.cz/shp/stat/epsg-5514/>.
 
 ## Reprodukce
 
-Všechny příkazy se spouští z kořene repozitáře, v tomto pořadí. Výstupy do `data/interim/` se dají
-kdykoli vygenerovat znovu.
+Všechny příkazy se spouští z kořene repozitáře. Po ručním stažení dat (PČR, ČSÚ) stačí **jeden příkaz**:
+
+```bash
+python src/run_etl.py              # kroky 03–10 (asi 20 s), při chybě skončí
+python src/run_etl.py --download   # nejdřív krok 01 (stažení ČHMÚ)
+python src/run_etl.py --quiet      # výstup kroků jen při chybě
+```
+
+Na konci vypíše dobu běhu kroků a seznam souborů v `data/processed/`. Kroky jde spouštět i jednotlivě, v pořadí podle
+tabulky; výstupy do `data/interim/` a `data/processed/` se dají kdykoli vygenerovat znovu (po smazání obou složek
+vzniknou stejná data a stejná kontrolní čísla). Diagram toku dat je v [`docs/workflow.md`](docs/workflow.md).
 
 | Krok | Příkaz | Co dělá | Výstup |
 |---|---|---|---|
@@ -96,29 +108,49 @@ kdykoli vygenerovat znovu.
 | 01 | `python src/01_download_chmi.py` | stažení ČHMÚ (jen existující soubory, řádky roku 2025; lze opakovat) | `data/raw/chmi/` |
 | 02 | `python src/02_explore_pcr.py` | průzkum dat PČR a číselníku, generuje datový slovník (ručně psané sekce od „Rozhodnutí o čištění“ zachová) | `docs/data_dictionary.md` |
 | 03 | `python src/03_load_pcr.py` | načtení 5 tabulek PČR (nehody, vozidla, následky, chodci, GPS) do parquetu | `data/interim/pcr_*.parquet` |
-| 04 | `python src/04_clean_pcr.py` | čištění nehod, vozidel a GPS, čitelné názvy sloupců (`<název>_kod` + popisek), popisy sloupců v metadatech | `pcr_{nehody,vozidla,gps}_clean.parquet`, `column_map.csv` |
+| 04 | `python src/04_clean_pcr.py` | čištění nehod, vozidel a GPS, čitelné názvy sloupců všech 5 tabulek PČR (`<název>_kod` + popisek), popisy sloupců v metadatech | `pcr_{nehody,vozidla,nasledky,chodci,gps}_clean.parquet`, `column_map.csv` |
 | 05 | `python src/05_coordinates.py` | převod S-JTSK → WGS84, příznak `gps_ok` | `pcr_nehody_geo.parquet` |
 | 06 | `python src/06_load_chmi.py` | načtení stanic a denních dat ČHMÚ (dlouhý formát) | `chmi_stations.parquet`, `chmi_daily.parquet` |
 | 07 | `python src/07_test_weather_timing.py` | empirický test časování denních prvků (posun dne), parametry v `src/weather_params.py` | `weather_timing_test.csv`, sekce v `docs/data_dictionary.md` |
 | 07 | `python src/07_join_weather.py` | k nehodě nejbližší stanice s hodnotou do 30 km (po prvcích, s posunem dne) | `nehody_pocasi.parquet`, `docs/etl_report_weather.md` |
-| 08 | `python src/08_join_territory.py` | přiřazení nehod k okresu (RÚIAN polygony) a počet obyvatel okresu (ČSÚ) | `nehody_uzemi.parquet`, `map_okres_pcr.csv` |
+| 08 | `python src/08_join_territory.py` | přiřazení nehod k okresu (polygony z `data/raw/geo/okresy/`), počet obyvatel okresu (ČSÚ), kontrola počtů podle krajů | `nehody_uzemi.parquet`, `okresy_ciselnik.parquet`, `map_okres_pcr.csv` |
+| 09 | `python src/09_build_model.py` | datový model (hvězdicové schéma) pro Power BI a data science | `data/processed/*.parquet` a `*.csv`, `docs/data_model.md` |
+| 10 | `python src/10_validation_report.py` | validační report pipeline z kontrolních čísel kroků (počty záznamů, úspěšnost spojení, oficiální čísla PČR) | `docs/etl_report.md` |
 
-Kroky `07_test_weather_timing.py` a `07_join_weather.py` mají stejné číslo; test se pouští první.
-Další kroky (typování, cílová proměnná, Power BI, data science) budou doplněny průběžně.
+Kroky `07_test_weather_timing.py` a `07_join_weather.py` mají stejné číslo; test se pouští první. Každý krok 03–09 ukládá svá kontrolní
+čísla do `data/interim/checks_<skript>.json` (`src/etl_checks.py`), ze kterých krok 10 sestaví report; krok 10 skončí chybou, pokud
+některá kontrola nesedí.
+Další kroky (Power BI, data science) budou doplněny průběžně.
 
-### Výstupní tabulky
+### Mezivýstupy a datový model
 
-Tabulky `pcr_nehody_geo`, `nehody_pocasi` a `nehody_uzemi` mají vždy 85 518 řádků (1 řádek = 1 nehoda)
-a spojují se přes `id_nehody`. Parquet soubory mají u sloupců v metadatech schématu popis (`description`)
-a u sloupců z PČR i původní kód (`pcr_column`); čtou se přes `pyarrow.parquet.read_schema`, `pandas` je
-nezobrazuje. Mapování názvů sloupců je i v `data/interim/column_map.csv` a v `docs/data_dictionary.md`.
+Tabulky v `data/interim/` (`pcr_nehody_geo`, `nehody_pocasi`, `nehody_uzemi`) mají vždy 85 518 řádků (1 řádek = 1 nehoda)
+a spojují se přes `id_nehody`. Parquet soubory mají u sloupců v metadatech schématu popis (`description`) a u sloupců
+z PČR i původní kód (`pcr_column`); čtou se přes `pyarrow.parquet.read_schema`, `pandas` je nezobrazuje. Mapování názvů
+sloupců je i v `data/interim/column_map.csv` a v `docs/data_dictionary.md`.
 
-| Tabulka (`data/interim/`) | Obsah |
+Finální datový model je v `data/processed/` (parquet a CSV v UTF-8), podrobný popis tabulek, klíčů a sloupců
+v [`docs/data_model.md`](docs/data_model.md):
+
+| Tabulka | Řádků | Obsah |
+|---|---|---|
+| `fact_nehoda` | 85 518 | 1 řádek = 1 nehoda: čas, okres, atributy, následky, škoda, počasí, souřadnice, agregace z vozidel a osob, cíl `tezky_nasledek` a `nasledek_kategorie` |
+| `fact_vozidlo` | 142 709 | vozidla (klíč `klic_vozidla`, cizí klíč `id_nehody`) |
+| `fact_osoba` | 150 857 | osoby ve vozidlech (147 686) a chodci (3 171) s rolí osoby |
+| `dim_datum` | 365 | dny roku 2025: den v týdnu, víkend, měsíc, roční období, státní svátek |
+| `dim_okres` | 77 | okres, kraj, počet obyvatel (nehody na 100 tisíc obyvatel se počítají v Power BI) |
+| `dim_stanice` | 720 | stanice ČHMÚ použité u nehod |
+
+## Reporty a dokumentace
+
+| Soubor | Obsah |
 |---|---|
-| `pcr_nehody_geo.parquet` | nehody: čas, kategoriální sloupce s kódem i popiskem, následky, škoda, souřadnice (`lat`, `lon`, `gps_ok`) |
-| `pcr_vozidla_clean.parquet` | vozidla (klíč `id_nehody` + `id_vozidla`) |
-| `nehody_pocasi.parquet` | teplota, srážky, sníh, vítr z nejbližší stanice (+ id stanice a vzdálenost v km) |
-| `nehody_uzemi.parquet` | okres, kraj, počet obyvatel okresu, způsob přiřazení |
+| [`docs/etl_report.md`](docs/etl_report.md) | validace pipeline: počty záznamů přes kroky, úspěšnost spojení (GPS, počasí, okresy), oficiální čísla PČR, AUC testu časování |
+| [`docs/workflow.md`](docs/workflow.md) | diagram toku dat (Mermaid) a přehled kroků |
+| [`docs/data_dictionary.md`](docs/data_dictionary.md) | datový slovník PČR, rozhodnutí o čištění, časování počasí, okresy, mapování názvů sloupců |
+| [`docs/data_model.md`](docs/data_model.md) | tabulky datového modelu, klíče, sloupce a pravidla odvozených sloupců |
+| [`docs/etl_report_weather.md`](docs/etl_report_weather.md) | spojení počasí s nehodami (parametry, pokrytí, vzdálenosti) |
+| [`docs/raw_profile.txt`](docs/raw_profile.txt) | přehled surových dat (krok 00) |
 
 ## Důležitá rozhodnutí o datech
 
@@ -133,15 +165,17 @@ Podrobně a s čísly v [`docs/data_dictionary.md`](docs/data_dictionary.md) (se
 - **Počasí:** hodnota ČHMÚ s datem D platí pro nehodu ze dne D; u srážek se před 8:00 používá D-1,
   sníh je ve dvou verzích (`snih_cm` pro popis, `snih_rano_cm` bez informace z budoucnosti pro predikci).
   Vítr (`vitr_max`) je slabě ověřený (jen 70 nehod nárazového větru).
-- **Okresy:** kód okresu je `LAU1_KOD` z RÚIAN (shodný s kódem ČSÚ); ČSÚ uvádí Prahu jen jako kraj `CZ010`.
+- **Okresy:** kód okresu je `LAU1_KOD` z RÚIAN (shodný s kódem ČSÚ); ČSÚ uvádí Prahu jen jako kraj `CZ010`. Okres nehody
+  se určuje podle polygonu (kód okresu PČR nejspíš označuje policejní územní odbor, který může pokrývat více okresů).
+- **Počty nehod podle krajů** podle kódu `p4a` se shodují s oficiálními počty PČR za rok 2025 ve všech 14 krajích.
 
 ## Poznámky ke gitu
 
 Do gitu se necommitují:
 
-- `data/raw/geo/` – RÚIAN shapefile (250 MB zipped, 585 MB rozbaleno), stažení podle návodu výše,
+- `data/raw/geo/` kromě `data/raw/geo/okresy/` – RÚIAN shapefile (250 MB zipped, 585 MB rozbaleno), stažení podle návodu výše,
 - `data/raw/chmi/daily/` – stažené denní soubory ČHMÚ (skript `01_download_chmi.py`),
-- `data/interim/` a `data/processed/` – výstupy ETL (vygenerují skripty 03–08).
+- `data/interim/` a `data/processed/` – výstupy ETL a datový model (vygeneruje `python src/run_etl.py`).
 
 Při finálním odevzdání se přikládají v zipu spolu s repozitářem.
 

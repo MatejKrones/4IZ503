@@ -1,8 +1,8 @@
 """Krok 04: čištění dat Policie ČR a přejmenování sloupců na čitelné snake_case názvy.
 
-Vstup:  data/interim/pcr_{nehody,vozidla,gps}.parquet   (výstup kroku 03_load_pcr.py)
+Vstup:  data/interim/pcr_{nehody,vozidla,nasledky,chodci,gps}.parquet   (výstup kroku 03_load_pcr.py)
         data/raw/pcr/Položky_formuláře_WEB_aktualizace.xlsx  (číselník: významy a popisky kódů)
-Výstup: data/interim/pcr_{nehody,vozidla,gps}_clean.parquet
+Výstup: data/interim/pcr_{nehody,vozidla,nasledky,chodci,gps}_clean.parquet
         data/interim/column_map.csv                  (mapování názvů: nový název <-> kód PČR)
         docs/data_dictionary.md                      (sekce "Mapování názvů sloupců")
 
@@ -18,6 +18,8 @@ nehody
 vozidla
 - p53 (stokoruny) -> skoda_vozidla_kc = p53 * 100, původní p53 se zahodí,
 - sloupce p48b, p55b, p56 se zahodí (nejsou v číselníku).
+nasledky, chodci
+- jen přejmenování sloupců a popisky kódů (osoby nemají v datech vlastní ID, řádky se nemění ani nededuplikují)
 gps
 - ponechá jen p1, d, e (souřadnice se řeší v kroku 05; h, i, j, k se zahodí).
 
@@ -36,6 +38,8 @@ from pathlib import Path
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
+
+from etl_checks import uloz_kontroly  # kontrolní čísla kroku do data/interim/checks_04_clean_pcr.json
 
 INTERIM = Path("data/interim")
 CISELNIK = Path("data/raw/pcr/Položky_formuláře_WEB_aktualizace.xlsx")
@@ -79,6 +83,17 @@ KATEGORIE_VOZIDLA = {
     "p58": "ovlivneni_ridice",
 }
 OSTATNI_VOZIDLA = {"p1": "id_nehody", "p45b": "udaj_o_vozidle", "p47": "rok_vyroby_dvojcisli"}
+KATEGORIE_NASLEDKY = {  # osoby ve vozidlech (tabulka Inasledky, položka p59)
+    "p59a": "role_v_vozidle", "p59b": "ochranny_prvek", "p59c": "pohlavi", "p59f": "prvni_pomoc", "p59g": "nasledek",
+}
+OSTATNI_NASLEDKY = {"p1": "id_nehody", "p59d": "vek", "p59e": "stat_kod"}  # stát: číselník států není v XLSX
+ODVOZENE_NASLEDKY = {"id_vozidla": ("id_vozidla", "pořadové číslo vozidla v rámci nehody (v číselníku není), spolu s id_nehody určuje vozidlo")}
+KATEGORIE_CHODCI = {  # chodci (tabulka Ichodci, položky p29-p33)
+    "p29": "kategorie_chodce", "p29a": "reflexni_prvky", "p29b": "osobni_prepravnik", "p30": "stav_chodce",
+    "p30a": "alkohol_chodec", "p30b": "droga_chodec", "p31": "chovani_chodce", "p32": "situace_chodce",
+    "p33c": "pohlavi", "p33f": "prvni_pomoc", "p33g": "nasledek",
+}
+OSTATNI_CHODCI = {"p1": "id_nehody", "p33d": "vek", "p33e": "stat_kod"}
 OSTATNI_GPS = {"p1": "id_nehody"}  # d, e zůstávají (surové souřadnice, řeší krok 05)
 
 # Odvozené / nové sloupce: název -> (z čeho vznikl, popis). Mají už čitelný název.
@@ -245,7 +260,10 @@ def zapis_sekci_mapovani(csv: Path, dokument: Path) -> None:
 nehody = pd.read_parquet(INTERIM / "pcr_nehody.parquet")
 vozidla = pd.read_parquet(INTERIM / "pcr_vozidla.parquet")
 gps = pd.read_parquet(INTERIM / "pcr_gps.parquet")
-vstup = {"nehody": len(nehody), "vozidla": len(vozidla), "gps": len(gps)}
+nasledky = pd.read_parquet(INTERIM / "pcr_nasledky.parquet")
+chodci = pd.read_parquet(INTERIM / "pcr_chodci.parquet")
+vstup = {"nehody": len(nehody), "vozidla": len(vozidla), "nasledky": len(nasledky), "chodci": len(chodci),
+         "gps": len(gps)}
 ciselnik = nacti_ciselnik(CISELNIK)
 
 # ---------------------------------------------------------------- vozidla
@@ -298,21 +316,26 @@ nehody, mapa_n = prejmenuj(nehody, "nehody", KATEGORIE_NEHODY, JEN_KOD_NEHODY, O
                            ODVOZENE_NEHODY, ciselnik, kraje=P4A_KRAJ)
 vozidla, mapa_v = prejmenuj(vozidla, "vozidla", KATEGORIE_VOZIDLA, {}, OSTATNI_VOZIDLA,
                             ODVOZENE_VOZIDLA, ciselnik)
+nasledky, mapa_o = prejmenuj(nasledky, "nasledky", KATEGORIE_NASLEDKY, {}, OSTATNI_NASLEDKY,
+                             ODVOZENE_NASLEDKY, ciselnik)
+chodci, mapa_c = prejmenuj(chodci, "chodci", KATEGORIE_CHODCI, {}, OSTATNI_CHODCI, {}, ciselnik)
 gps, mapa_g = prejmenuj(gps, "gps", {}, {}, OSTATNI_GPS, {}, ciselnik)
 
 # ---------------------------------------------------------------- uložení
 zapis_parquet(nehody, INTERIM / "pcr_nehody_clean.parquet", mapa_n)
 zapis_parquet(vozidla, INTERIM / "pcr_vozidla_clean.parquet", mapa_v)
+zapis_parquet(nasledky, INTERIM / "pcr_nasledky_clean.parquet", mapa_o)
+zapis_parquet(chodci, INTERIM / "pcr_chodci_clean.parquet", mapa_c)
 zapis_parquet(gps, INTERIM / "pcr_gps_clean.parquet", mapa_g)
 
-mapa = pd.DataFrame(mapa_n + mapa_v + mapa_g,
+mapa = pd.DataFrame(mapa_n + mapa_v + mapa_o + mapa_c + mapa_g,
                     columns=["tabulka", "novy_nazev", "kod_pcr", "role", "popis"])
 mapa.to_csv(MAPA_CSV, index=False, encoding="utf-8")
 zapis_sekci_mapovani(MAPA_CSV, DOKUMENTACE)
 
 # ---------------------------------------------------------------- kontrolní počty
 print("=== Kontrolní počty ===")
-for nazev, df in (("nehody", nehody), ("vozidla", vozidla), ("gps", gps)):
+for nazev, df in (("nehody", nehody), ("vozidla", vozidla), ("nasledky", nasledky), ("chodci", chodci), ("gps", gps)):
     print(f"{nazev:8} řádků na vstupu {vstup[nazev]:>7} -> na výstupu {len(df):>7} | sloupců {df.shape[1]}")
 print("duplicitní id_nehody v nehody:", nehody["id_nehody"].duplicated().sum(),
       "| duplicitní (id_nehody, id_vozidla) ve vozidla:", vozidla.duplicated(["id_nehody", "id_vozidla"]).sum())
@@ -330,7 +353,8 @@ print("záporný rozdíl (skoda_mimo_vozidla_kc = NA):", int((rozdil < 0).sum())
 print("skoda_mimo_vozidla:", {bool(k): int(v) for k, v in nehody["skoda_mimo_vozidla"].value_counts().items()})
 
 print("\nKódy mimo číselník (sloupec: počet řádků, kódy):")
-for tabulka, df, kategorie in (("nehody", nehody, KATEGORIE_NEHODY), ("vozidla", vozidla, KATEGORIE_VOZIDLA)):
+for tabulka, df, kategorie in (("nehody", nehody, KATEGORIE_NEHODY), ("vozidla", vozidla, KATEGORIE_VOZIDLA),
+                               ("nasledky", nasledky, KATEGORIE_NASLEDKY), ("chodci", chodci, KATEGORIE_CHODCI)):
     for pcr, nazev in kategorie.items():
         mimo = df[nazev].dropna().loc[lambda x: x.str.startswith("mimo číselník")]
         if len(mimo):
@@ -343,8 +367,33 @@ print("popisky bez hodnoty (NA) u kategoriálních sloupců, kde kód je vyplně
        if (nehody[n + "_kod"].ne("") & nehody[n].isna()).any()} or "žádné")
 
 print("\nPopisy sloupců v metadatech parquetu:")
-for nazev in ("nehody", "vozidla", "gps"):
+for nazev in ("nehody", "vozidla", "nasledky", "chodci", "gps"):
     schema = pq.read_schema(INTERIM / f"pcr_{nazev}_clean.parquet")
     bez = [f.name for f in schema if not (f.metadata or {}).get(b"description")]
     print(f"{nazev:8} sloupců {len(schema)}, bez popisu {len(bez)}")
 print(f"column_map.csv: {len(mapa)} řádků; sekce 'Mapování názvů sloupců' zapsána do {DOKUMENTACE}")
+
+mimo_ciselnik = {}
+for tab, df, kategorie in (("nehody", nehody, KATEGORIE_NEHODY), ("vozidla", vozidla, KATEGORIE_VOZIDLA),
+                           ("nasledky", nasledky, KATEGORIE_NASLEDKY), ("chodci", chodci, KATEGORIE_CHODCI)):
+    for pcr, nazev in kategorie.items():
+        m = df[nazev].dropna().loc[lambda x: x.str.startswith("mimo číselník")]
+        if len(m):
+            mimo_ciselnik[f"{tab}.{nazev}"] = {"kod_pcr": pcr, "radku": len(m), "kody": m.value_counts().to_dict()}
+uloz_kontroly("04_clean_pcr", {
+    "tabulky": {nazev: {"vstup": vstup[nazev], "vystup": len(df), "sloupcu": df.shape[1]}
+                for nazev, df in (("nehody", nehody), ("vozidla", vozidla), ("nasledky", nasledky),
+                                  ("chodci", chodci), ("gps", gps))},
+    "duplicitni_id_nehody": int(nehody["id_nehody"].duplicated().sum()),
+    "duplicitni_vozidla": int(vozidla.duplicated(["id_nehody", "id_vozidla"]).sum()),
+    "nehody_bez_vozidla": len(set(nehody["id_nehody"]) - set(vozidla["id_nehody"])),
+    "cas_kvalita": nehody["cas_kvalita"].value_counts().to_dict(),
+    "hodina_na": int(nehody["hodina"].isna().sum()),
+    "soucet_skoda_kc": int(nehody["skoda_kc"].sum()),
+    "soucet_skoda_vozidla_kc": int(nehody["skoda_vozidla_kc"].sum()),
+    "nehod_p14_nula_a_skoda_vozidel": int(nesoulad.sum()),
+    "zaporny_rozdil_skody": int((rozdil < 0).sum()),
+    "skoda_mimo_vozidla": {str(bool(k)): int(v) for k, v in nehody["skoda_mimo_vozidla"].value_counts().items()},
+    "kody_mimo_ciselnik": mimo_ciselnik,
+    "radku_mapovani_nazvu": len(mapa),
+})

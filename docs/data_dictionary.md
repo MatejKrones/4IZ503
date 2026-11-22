@@ -234,6 +234,7 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
 | `p44` | 19 (943 řádků) | mimo číselník (19) |
 | `p15` | 0 (115 řádků) | mimo číselník (0) |
 | `p52` | 17900 řádků (0: 17900) | mimo číselník (<kód>) |
+| `p31` (chodci) | 0 (794 řádků) | mimo číselník (0) |
 | `p57` | 2 (1 853 řádků) | viz níže (domněnka) |
 - `p44` kód 18 je v číselníku uveden dvakrát; popisek je „jiný druh vozidla / koloběžka“.
 - **`p57` kód 2 – domněnka odvozená z dat, ne z číselníku.** Číselník zná kódy 21 („unaven, usnul“)
@@ -274,7 +275,8 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
   (Počty a mediány jsou jen pro nehody s `gps_ok = True`; 4 nehody s nulovými souřadnicemi, všechny s kódem 07, v nich nejsou, celkem má kód 07 9 203 nehod.)
 - Ověření polygony okresů RÚIAN (krok 08): u každého kódu `p4a` leží 99,4 až 100 % nehod v odpovídajícím kraji
   (nejnižší `06` Jihomoravský 99,4 %, `00` Praha 99,96 %, `01` Středočeský 99,91 %; ostatní ≥ 99,94 %). Přiřazení
-  názvů krajů ke kódům tedy platí; oficiální číselník PČR pořád chybí. Rozpory: 55 nehod (0,06 %) má jiný kraj
+  názvů krajů ke kódům tedy platí; oficiální číselník PČR pořád chybí. Oficiální počty nehod podle krajů 2025 (PČR) se
+  shodují s počty podle `p4a` ve všech 14 krajích (viz sekce Okres a obyvatelé okresu). Rozpory: 55 nehod (0,06 %) má jiný kraj
   podle `p4a` a podle polygonu.
 - Sloupec `kraj` (kód v `kraj_kod`, původně `p4a`) obsahuje název kraje; popis sloupce v metadatech parquetu tuto domněnku uvádí.
 - Ověření rozpětí (nehody s `gps_ok = True`, vzdálenost bodu od mediánu polohy jeho kódu `p4a`):
@@ -313,10 +315,10 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
 
 
 ### Okres a obyvatelé okresu (krok 08, `src/08_join_territory.py`)
-- **Vrstva okresů** (RÚIAN, ČÚZK, `OKRESY_P.shp`, EPSG:5514): 77 polygonů, Praha je jeden okres. Sloupce: `KOD`
+- **Vrstva okresů** (RÚIAN, ČÚZK, `OKRESY_P.shp`, EPSG:5514; kopie vrstvy z velkého archivu je v `data/raw/geo/okresy/` a je v gitu): 77 polygonů, Praha je jeden okres. Sloupce: `KOD`
   (kód okresu v RÚIAN, 4 číslice, Praha 9999), `NAZEV`, `LAU1_KOD` (kód LAU 1 „CZ0xxx“, Praha CZ0100), `VUSC_KOD`
   (kód kraje RÚIAN), `NUTS3_KOD`. Jako `okres_kod` se používá **`LAU1_KOD`**, protože stejný kód používá ČSÚ.
-  Názvy okresů jsou ze zdroje (Praha = „území Hlavního města Prahy“); název kraje je z `VUSC_P.shp` (14 krajů).
+  Názvy okresů jsou ze zdroje (Praha = „území Hlavního města Prahy“); název kraje je z ČSÚ podle `NUTS3_KOD` okresu (14 krajů; vrstva `VUSC_P` z velkého archivu RÚIAN se nepoužívá).
 - **Prostorové přiřazení** (`sjoin`, `within`, EPSG:5514): všech 85 514 nehod s `gps_ok` leží uvnitř některého okresu
   (`polygon`), žádná nehoda nepotřebovala přiřazení k nejbližšímu okresu do 500 m (`polygon_nejblizsi`: 0).
   4 nehody s nulovými souřadnicemi dostaly okres z tabulky PČR (`tabulka_pcr`).
@@ -333,6 +335,8 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
   | 03 | 01 | 596 | Domažlice | 93,6 % | Plzeň-jih | 5,7 % |
   | 18 | 01 | 1 222 | Česká Lípa | 94,9 % | Liberec | 5,1 % |
 
+  **Vysvětlení (domněnka):** kód okresu PČR (`p4b`) pravděpodobně neodpovídá správnímu okresu, ale policejnímu územnímu odboru, který může pokrývat více okresů (např. 03/11 = Plzeň-sever 52 % + Plzeň-jih 48 %, 01/14 = Praha-východ 66 % + Praha-západ 34 %). Proto se okres nehody určuje podle polygonu a `p4b` se k přiřazení nepoužívá (jen u 4 nehod bez GPS, kde mají dvojice podíl 100 %).
+
   Dvojice 06/01 obsahuje skupinu odlehlých bodů z kroku o `p4a` (patří k nim nehody po celé ČR). Čtyři nehody bez GPS
   mají všechny dvojici s podílem 100 %, takže přiřazení podle tabulky je u nich jednoznačné.
 - **Obyvatelé okresů** (ČSÚ, k 1. 1. 2025): soubor `1300722501.xlsx` má víceřádkovou hlavičku (řádky 0–5, data od řádku
@@ -343,6 +347,26 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
 - **Kraj z polygonu vs PČR:** počty nehod podle kraje se liší nejvýš o 34 (Jihomoravský kraj: PČR 5 567, polygon 5 533;
   Praha 11 014 vs 11 029; Středočeský 13 857 vs 13 850); 55 nehod (0,06 %) má jiný kraj. Výsledná tabulka
   `nehody_uzemi.parquet` používá kraj z polygonu okresu.
+- **Oficiální počty nehod podle krajů 2025** (PČR, informace o nehodovosti, prosinec 2025; hodnoty dodal autor) se **shodují
+  s počty podle kódu `p4a` ve všech 14 krajích** (Σ 85 518). Přiřazení názvů krajů ke kódům `p4a` je tím potvrzeno
+  i nezávisle na poloze. Polygon se od oficiálních počtů liší nejvýš o 34 nehod (hranice krajů vs územní příslušnost útvaru):
+
+  | Kraj | Oficiálně (PČR) | Podle `p4a` | Podle polygonu | Rozdíl polygon − oficiálně |
+  |---|---|---|---|---|
+  | Hlavní město Praha | 11 014 | 11 014 | 11 029 | +15 |
+  | Středočeský kraj | 13 857 | 13 857 | 13 850 | −7 |
+  | Jihočeský kraj | 4 778 | 4 778 | 4 784 | +6 |
+  | Plzeňský kraj | 4 791 | 4 791 | 4 792 | +1 |
+  | Karlovarský kraj | 2 365 | 2 365 | 2 367 | +2 |
+  | Ústecký kraj | 8 559 | 8 559 | 8 561 | +2 |
+  | Liberecký kraj | 4 636 | 4 636 | 4 638 | +2 |
+  | Královéhradecký kraj | 4 422 | 4 422 | 4 425 | +3 |
+  | Pardubický kraj | 3 734 | 3 734 | 3 734 | 0 |
+  | Kraj Vysočina | 3 607 | 3 607 | 3 608 | +1 |
+  | Jihomoravský kraj | 5 567 | 5 567 | 5 533 | −34 |
+  | Olomoucký kraj | 5 524 | 5 524 | 5 526 | +2 |
+  | Zlínský kraj | 3 461 | 3 461 | 3 462 | +1 |
+  | Moravskoslezský kraj | 9 203 | 9 203 | 9 209 | +6 |
 
 ## Rozhodnutí – časování počasí ČHMÚ
 
@@ -608,6 +632,55 @@ Vygenerováno skripty `src/04_clean_pcr.py` a `src/05_coordinates.py` ze souboru
 | `ovlivneni_ridice_kod` | `p58` | kód | VNĚJŠÍ OVLIVNĚNÍ ŘIDIČE |
 | `ovlivneni_ridice` | `p58` | popisek | popisek kódu p58 z číselníku (VNĚJŠÍ OVLIVNĚNÍ ŘIDIČE); neznámý kód = 'mimo číselník (kód)' |
 | `skoda_vozidla_kc` | `p53` | odvozeno | škoda na vozidle v Kč (p53 × 100; p53 je ve stokorunách) |
+
+### Tabulka `nasledky`
+
+| Nový název | Kód PČR | Role | Popis |
+|---|---|---|---|
+| `id_nehody` | `p1` | klíč | IDENTIFIKAČNÍ ČÍSLO |
+| `id_vozidla` | `id_vozidla` | klíč | pořadové číslo vozidla v rámci nehody (v číselníku není), spolu s id_nehody určuje vozidlo |
+| `role_v_vozidle_kod` | `p59a` | kód | OZNAČENÍ OSOBY |
+| `role_v_vozidle` | `p59a` | popisek | popisek kódu p59a z číselníku (OZNAČENÍ OSOBY); neznámý kód = 'mimo číselník (kód)' |
+| `ochranny_prvek_kod` | `p59b` | kód | BLIŽŠÍ OZNAČENÍ OSOBY |
+| `ochranny_prvek` | `p59b` | popisek | popisek kódu p59b z číselníku (BLIŽŠÍ OZNAČENÍ OSOBY); neznámý kód = 'mimo číselník (kód)' |
+| `pohlavi_kod` | `p59c` | kód | POHLAVÍ OSOBY |
+| `pohlavi` | `p59c` | popisek | popisek kódu p59c z číselníku (POHLAVÍ OSOBY); neznámý kód = 'mimo číselník (kód)' |
+| `vek` | `p59d` | hodnota | VĚK OSOBY |
+| `stat_kod` | `p59e` | kód | STÁTNÍ PŘÍSLUŠNOST (STÁT) |
+| `prvni_pomoc_kod` | `p59f` | kód | POSKYTNUTÍ PRVNÍ POMOCI |
+| `prvni_pomoc` | `p59f` | popisek | popisek kódu p59f z číselníku (POSKYTNUTÍ PRVNÍ POMOCI); neznámý kód = 'mimo číselník (kód)' |
+| `nasledek_kod` | `p59g` | kód | NÁSLEDKY |
+| `nasledek` | `p59g` | popisek | popisek kódu p59g z číselníku (NÁSLEDKY); neznámý kód = 'mimo číselník (kód)' |
+
+### Tabulka `chodci`
+
+| Nový název | Kód PČR | Role | Popis |
+|---|---|---|---|
+| `id_nehody` | `p1` | klíč | IDENTIFIKAČNÍ ČÍSLO |
+| `kategorie_chodce_kod` | `p29` | kód | KATEGORIE CHODCE |
+| `kategorie_chodce` | `p29` | popisek | popisek kódu p29 z číselníku (KATEGORIE CHODCE); neznámý kód = 'mimo číselník (kód)' |
+| `reflexni_prvky_kod` | `p29a` | kód | REFLEXNÍ PRVKY U CHODCE |
+| `reflexni_prvky` | `p29a` | popisek | popisek kódu p29a z číselníku (REFLEXNÍ PRVKY U CHODCE); neznámý kód = 'mimo číselník (kód)' |
+| `osobni_prepravnik_kod` | `p29b` | kód | CHODEC NA OSOBNÍM PŘEPRAVNÍKU |
+| `osobni_prepravnik` | `p29b` | popisek | popisek kódu p29b z číselníku (CHODEC NA OSOBNÍM PŘEPRAVNÍKU); neznámý kód = 'mimo číselník (kód)' |
+| `stav_chodce_kod` | `p30` | kód | STAV CHODCE |
+| `stav_chodce` | `p30` | popisek | popisek kódu p30 z číselníku (STAV CHODCE); neznámý kód = 'mimo číselník (kód)' |
+| `alkohol_chodec_kod` | `p30a` | kód | ALKOHOL U CHODCE PŘÍTOMEN |
+| `alkohol_chodec` | `p30a` | popisek | popisek kódu p30a z číselníku (ALKOHOL U CHODCE PŘÍTOMEN); neznámý kód = 'mimo číselník (kód)' |
+| `droga_chodec_kod` | `p30b` | kód | DRUH DROGY U CHODCE |
+| `droga_chodec` | `p30b` | popisek | popisek kódu p30b z číselníku (DRUH DROGY U CHODCE); neznámý kód = 'mimo číselník (kód)' |
+| `chovani_chodce_kod` | `p31` | kód | CHOVÁNÍ CHODCE |
+| `chovani_chodce` | `p31` | popisek | popisek kódu p31 z číselníku (CHOVÁNÍ CHODCE); neznámý kód = 'mimo číselník (kód)' |
+| `situace_chodce_kod` | `p32` | kód | SITUACE V MÍSTĚ NEHODY |
+| `situace_chodce` | `p32` | popisek | popisek kódu p32 z číselníku (SITUACE V MÍSTĚ NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `pohlavi_kod` | `p33c` | kód | pohlaví osoby |
+| `pohlavi` | `p33c` | popisek | popisek kódu p33c z číselníku (pohlaví osoby); neznámý kód = 'mimo číselník (kód)' |
+| `vek` | `p33d` | hodnota | věk chodce |
+| `stat_kod` | `p33e` | kód | státní příslušnost (stát) |
+| `prvni_pomoc_kod` | `p33f` | kód | poskytnutí první pomoci |
+| `prvni_pomoc` | `p33f` | popisek | popisek kódu p33f z číselníku (poskytnutí první pomoci); neznámý kód = 'mimo číselník (kód)' |
+| `nasledek_kod` | `p33g` | kód | následky |
+| `nasledek` | `p33g` | popisek | popisek kódu p33g z číselníku (následky); neznámý kód = 'mimo číselník (kód)' |
 
 ### Tabulka `gps`
 

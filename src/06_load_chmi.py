@@ -27,6 +27,8 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from etl_checks import uloz_kontroly  # kontrolní čísla kroku do data/interim/checks_06_load_chmi.json
+
 RAW = Path("data/raw/chmi")
 INTERIM = Path("data/interim")
 PRVKY = ["T", "TMA", "TMI", "SRA", "SCE", "Fmax"]
@@ -47,12 +49,14 @@ def zapis_parquet(df: pd.DataFrame, cesta: Path, popisy: dict) -> None:
 
 # ---------------------------------------------------------------- denní data
 casti = []
+radku_zdroj = 0  # všechny řádky všech denních souborů (včetně typů hodnot u T, které se zahodí)
 soubory_na_prvek = {}
 for prvek in PRVKY:
     soubory = sorted((RAW / "daily" / prvek).glob("*.csv"))
     soubory_na_prvek[prvek] = len(soubory)
     for soubor in soubory:
         df = pd.read_csv(soubor, usecols=["STATION", "ELEMENT", "TIMEFUNC", "DT", "VALUE", "FLAG", "QUALITY"])
+        radku_zdroj += len(df)
         id_ze_souboru = re.fullmatch(rf"dly-(.+)-{prvek}\.csv", soubor.name).group(1)
         assert (df["STATION"] == id_ze_souboru).all() and (df["ELEMENT"] == prvek).all(), soubor.name
         if prvek == "T":
@@ -139,3 +143,19 @@ for nazev, df in (("teplota mimo rozsah", mimo_teplota), ("záporné srážky/sn
 print("\nPoužití FLAG a QUALITY (význam kódů neznáme, jen četnosti):")
 print("  QUALITY:", daily["kvalita"].value_counts(dropna=False).to_dict())
 print("  FLAG podle prvku:", {p: daily.loc[daily["prvek"] == p, "priznak"].value_counts().to_dict() for p in PRVKY})
+
+uloz_kontroly("06_load_chmi", {
+    "tabulky": {"chmi_stanice": {"zdroj": len(meta), "vystup": len(stations), "sloupcu": stations.shape[1]},
+                "chmi_denni": {"zdroj": radku_zdroj, "vystup": len(daily), "sloupcu": daily.shape[1]}},
+    "soubory_na_prvek": soubory_na_prvek,
+    "stanic_v_meta1": int(meta["WSI"].nunique()), "stanic_v_datech": int(daily["station_id"].nunique()),
+    "stanic_bez_meta1": len(bez_meta), "stanic_bez_souradnic": int(stations[["lat", "lon"]].isna().any(axis=1).sum()),
+    "duplicity_station_datum_prvek": int(daily.duplicated(["station_id", "datum", "prvek"]).sum()),
+    "hodnota_nan": int(daily["hodnota"].isna().sum()),
+    "prvky": {prvek: {"stanic": int(len(dni[dni["prvek"] == prvek])), "dni_min": int(dni.loc[dni["prvek"] == prvek, "dni"].min()),
+                      "dni_max": int(dni.loc[dni["prvek"] == prvek, "dni"].max()),
+                      "min": float(daily.loc[daily["prvek"] == prvek, "hodnota"].min()),
+                      "max": float(daily.loc[daily["prvek"] == prvek, "hodnota"].max())} for prvek in PRVKY},
+    "nesmyslne_hodnoty": {"teplota_mimo_rozsah": len(mimo_teplota), "zaporne_srazky_snih": len(zaporne),
+                          "zaporny_vitr": len(zaporny_vitr)},
+})
