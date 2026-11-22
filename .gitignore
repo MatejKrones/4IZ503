@@ -6,3 +6,4 @@ data/processed/
 data/raw/chmi/daily/
 data/processed/
 .DS_Store
+data/interim/

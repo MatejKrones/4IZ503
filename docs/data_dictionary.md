@@ -1,0 +1,249 @@
+# Datový slovník – data Policie ČR 2025
+
+Vygenerováno skriptem `src/02_explore_pcr.py`. Nic zde není odhadnuto z dat bez označení: význam sloupců je z číselníku *Položky formuláře*, typ je buď z popisu v číselníku, nebo podle toho, zda číselník obsahuje seznam kódů.
+
+## Obsah archivu a formát
+
+Archiv `data2025` obsahuje 5 souborů s příponou `.xls`, ve skutečnosti jde o **HTML tabulky** (`<TR>`, `<TH>`, `<TD>`), nikoli o Excel ani CSV. Oddělovač tedy neexistuje; hodnoty jsou v buňkách `<TD>`. Každý řádek má o jednu prázdnou buňku navíc oproti hlavičce.
+
+| Soubor | Tabulka | Kódování | Řádků | Sloupců | Buněk navíc/řádek | Popis |
+|---|---|---|---|---|---|---|
+| Inehody.xls | nehody | utf-8 | 85518 | 38 | [1] | jedna řádka = jedna dopravní nehoda |
+| IVozidla.xls | vozidla | utf-8 | 142709 | 21 | [1] | jedna řádka = jedno vozidlo zúčastněné na nehodě |
+| Inasledky.xls | nasledky | utf-8 | 147686 | 9 | [1] | jedna řádka = jedna osoba ve vozidle (následky ve vozidle) |
+| Ichodci.xls | chodci | utf-8 | 3171 | 14 | [1] | jedna řádka = jeden chodec (následky na chodcích) |
+| IntGPS.xls | gps | cp1250 | 85518 | 7 | [1] | jedna řádka = souřadnice a místopis jedné nehody |
+
+## Nesrovnalosti mezi číselníkem a daty (k ověření, zatím neřešeno)
+
+- `p2b` (čas, 4 znaky HHMM): 17212 řádků má hodinu > 23 nebo minutu > 59 (např. 2560, 1560, 1460, 1360, 1260). Číselník jejich význam neuvádí – nehádat, ověřit.
+- Kódy uvedené v číselníku víckrát (sloučeny do jednoho záznamu): p44: kód 18 (jiný druh vozidla / koloběžka), p45a: kód 3 (AVIA / AVIA (autobusy)), p45a: kód 4 (BMW / BMW (motocykly)).
+- Kódy, které se vyskytují v datech, ale nejsou v číselníku, jsou uvedeny v poznámce u příslušného sloupce („Mimo číselník“).
+- Souřadnice `d`, `e` jsou záporná celá čísla; souřadnicový systém není v číselníku uveden.
+- Sloupce `h`, `i`, `j`, `k` (GPS) a `p38`, `p48b`, `p55b`, `p56` nejsou v číselníku popsány.
+
+## Vazby mezi tabulkami
+
+Klíčem nehody je sloupec **`p1`** (identifikační číslo, text o 12 znaků). Všechny tabulky se napojují na `nehody.p1`.
+
+| Vazba | Kardinalita (ověřeno v datech) | Nespárované |
+|---|---|---|
+| nehody — gps (`p1`) | 1:1 (duplicit `p1`: nehody 0, gps 0) | nehody bez gps: 0; gps bez nehody: 0 |
+| nehody — vozidla (`p1`) | 1:n, vozidel na nehodu min 1, max 13, průměr 1.67 | nehody bez vozidla: 0; vozidla bez nehody: 0 |
+| vozidla: klíč (`p1`, `id_vozidla`) | unikátní (duplicit: 0) | — |
+| vozidla — nasledky (`p1`, `id_vozidla`) | 1:n, osob na vozidlo min 1, max 33, průměr 1.23; osoby nemají vlastní ID | následky bez vozidla: 0; vozidla bez následků: 22828 |
+| nehody — chodci (`p1`) | 1:n, chodců na nehodu max 7; chodci nemají vlastní ID | chodci bez nehody: 0; nehody s chodcem: 2999 |
+
+Kontroly konzistence:
+
+- Počet vozidel v tabulce `vozidla` odpovídá `nehody.p34` u 100.0 % nehod.
+- Usmrceno: součet `p13a` = 421; osoby s kódem 1 v `p59g` + `p33g` = 421.
+- Těžce zraněno: součet `p13b` = 1647; osoby s kódem 2 v `p59g` + `p33g` = 1647.
+- Součty se shodují. Počty osob v `nehody` (`p13`) tedy lze odvodit z tabulek osob.
+- Zcela shodných řádků: nasledky 267, chodci 15 (u tabulek bez ID osoby nejde jednoznačně říct, zda jde o duplicitu, nebo o dvě osoby se stejnými údaji).
+
+## Jak je v číselníku zapsán význam kódů
+
+List `POLOŽKY`: sloupec 0 = číslo položky ve formuláři, sloupec 1 = kód položky (`p13`), podpoložky (`p13a`) nebo kód hodnoty (`1`, `2`; někdy rozsah `11-18`), sloupec 2 = význam, sloupec 3 = bližší definice. Hodnoty v datech jsou textové a občas zleva doplněné nulou (`01`), proto se při porovnání s číselníkem `01` a `1` berou jako stejný kód. Naparsováno 80 položek/podpoložek.
+
+## Tabulka `nehody` (Inehody.xls)
+
+jedna řádka = jedna dopravní nehoda. Řádků: 85518, sloupců: 38.
+
+| Sloupec | Význam (číselník) | Typ | Unikátních | % prázdných | Poznámka |
+|---|---|---|---|---|---|
+| `p1` | IDENTIFIKAČNÍ ČÍSLO | ID | 85518 | 0.0 | identifikační číslo nehody |
+| `p2a` | den, měsíc, rok | datum | 365 | 0.0 | formát dd.mm.rrrr |
+| `p2b` | čas | čas | 1431 | 0.0 | text HHMM; význam případných hodnot pro 'neznámo' není v číselníku |
+| `p4a` | kraj | kategoriální | 14 | 0.0 | kód kraje; číselník krajů není v XLSX |
+| `p4b` | okres | kategoriální | 17 | 0.0 | kód okresu; číselník okresů není v XLSX |
+| `p4c` | útvar | kategoriální | 30 | 0.0 | kód útvaru; číselník útvarů není v XLSX |
+| `p5a` | LOKALITA NEHODY | kategoriální | 2 | 0.0 | Kódy: 1=v obci; 2=mimo obec. |
+| `p6` | DRUH NEHODY | kategoriální | 10 | 0.0 | Kódů v číselníku: 10. |
+| `p7` | DRUH SRÁŽKY JEDOUCÍCH VOZIDEL | kategoriální | 5 | 0.0 | Kódy: 1=čelní; 2=boční; 3=z boku; 4=zezadu; 0=nepřichází v úvahu (nejedná se o srážku jedoucích vozidel). |
+| `p8` | DRUH PEVNÉ PŘEKÁŽKY | kategoriální | 10 | 0.0 | Kódů v číselníku: 10. |
+| `p8a` | DRUH ZVĚŘE / ZVÍŘETE | kategoriální | 20 | 0.0 | Kódů v číselníku: 23. |
+| `p9` | CHARAKTER NEHODY | kategoriální | 2 | 0.0 | Kódy: 1=nehoda (s následky na životě); 2=nehoda (pouze s hmotnou škodou). |
+| `p10` | ZAVINĚNÍ NEHODY | kategoriální | 8 | 0.0 | Kódy: 1=řidičem (motorového vozidla); 2=řidičem (nemotorového vozidla); 3=chodcem; 4=lesní zvěří, domácím zvířectvem; 5=jiným účastníkem silničního provozu; 6=závadou komunikace; 7=technickou závadou vozidla; 0=jiné zavinění. |
+| `p11` | ALKOHOL U VINÍKA NEHODY PŘÍTOMEN | kategoriální | 9 | 0.0 | Kódů v číselníku: 10. |
+| `p11a` | DROGY U VINÍKA NEHODY | kategoriální | 9 | 0.0 | Kódů v číselníku: 9. |
+| `p12` | HLAVNÍ PŘÍČINY NEHODY | kategoriální | 64 | 0.0 | Kódů v číselníku: 76. |
+| `p13a` | usmrceno osob | spojitý (počet) | 5 | 0.0 | počet usmrcených osob |
+| `p13b` | těžce zraněno osob | spojitý (počet) | 5 | 0.0 | počet těžce zraněných osob |
+| `p13c` | lehce zraněno osob | spojitý (počet) | 15 | 0.0 | počet lehce zraněných osob |
+| `p14*100` | CELKOVÁ HMOTNÁ ŠKODA v Kč | spojitý | 893 | 0.0 | hmotná škoda v Kč; v názvu sloupce je '*100', jednotku je nutné ověřit |
+| `p15` | DRUH POVRCHU VOZOVKY | kategoriální | 7 | 0.0 | Mimo číselník: 115 řádků, např. 0. Kódy: 1=dlažba; 2=živice; 3=beton; 4=panely; 5=štěrk; 6=jiný nezpevněný povrch. |
+| `p16` | STAV POVRCHU VOZOVKY V DOBĚ NEHODY | kategoriální | 10 | 0.0 | Kódů v číselníku: 10. |
+| `p17` | STAV KOMUNIKACE | kategoriální | 12 | 0.0 | Kódů v číselníku: 12. |
+| `p18` | POVĚTRNOSTNÍ PODMÍNKY V DOBĚ NEHODY | kategoriální | 8 | 0.0 | Kódy: 1=neztížené; 2=mlha; 3=na počátku deště, slabý déšť, mrholení apod.; 4=déšť; 5=sněžení; 6=tvoří se námraza, náledí; 7=nárazový vítr (boční, vichřice apod.); 0=jiné ztížené. |
+| `p19` | VIDITELNOST | kategoriální | 7 | 0.0 | Kódy: 1=ve dne (viditelnost nezhoršená vlivem povětrnostních podmínek); 2=ve dne (zhoršená viditelnost (svítání, soumrak)); 3=ve dne (zhoršená viditelnost vlivem povětrnostních podmínek (mlha, sněžení, déšť apod.)); 4=v noci (s veřejným osvětlením, viditelnost nezhoršená vlivem povětrnostních podmínek); 5=v noci (s veřejným osvětlením, zhoršená viditelnost vlivem povětrnostních podmínek (mlha, déšť, sněžení apod.)); 6=v noci (bez veřejného osvětlení, viditelnost nezhoršená vlivem povětrnostních podmínek); 7=v noci (bez veřejného osvětlení, viditelnost zhoršená vlivem povětrnostních podmínek (mlha, déšť, sněžení apod.)). |
+| `p20` | ROZHLEDOVÉ POMĚRY | kategoriální | 7 | 0.0 | Kódy: 1=dobré; 2=špatné (vlivem okolní zástavby (budovy, plné zábradlí apod.)); 3=špatné (vlivem průběhu komunikace, nebo podéllného profilu nebo trasování (nepřehledný vrchol stoupání, zářez komunikace apod.)); 4=špatné (vlivem vegetace - trvale (stromy, keře apod.)); 5=špatné (vlivem vegetace - přechodně (tráva, obilí apod.)); 6=výhled zakryt stojícím vozidlem; 0=jiné špatné. |
+| `p21` | DĚLENÍ KOMUNIKACE | kategoriální | 7 | 0.0 | Kódy: 1=dvoupruhová; 2=třípruhová; 3=čtyřpruhová s dělícím pásem; 4=čtyřpruhová s dělící čarou; 5=vícepruhová; 6=rychlostní komunikace; 0=žádná z uvedených. |
+| `p22` | SITUOVÁNÍ NEHODY NA KOMUNIKACI | kategoriální | 10 | 0.0 | Kódů v číselníku: 10. |
+| `p23` | ŘÍZENÍ PROVOZU V DOBĚ NEHODY | kategoriální | 4 | 0.0 | Kódy: 1=policistou nebo jiným pověřeným orgánem; 2=světelným signalizačním zařízením; 3=místní úprava; 0=žádný způsob řízení provozu. |
+| `p24` | MÍSTNÍ ÚPRAVA PŘEDNOSTI V JÍZDĚ | kategoriální | 6 | 0.0 | Kódy: 1=světelná signalilzace přepnuta na přerušovanou žlutou; 2=světelná signalizace mimo provoz; 3=přednost vyznačena dopravními značkami; 4=přednost vyznačena přenosnými dopravními značkami nebo zařízením; 5=přednost nevyznačena - vyplývá z pravidel silníčního provozu; 0=žádná místní úprava. |
+| `p27` | SPECIFICKÁ MÍSTA A OBJEKTY V MÍSTĚ NEHODY | kategoriální | 12 | 0.0 | Mimo číselník: 746 řádků, např. 52, 51. Kódů v číselníku: 11. |
+| `p28` | SMĚROVÉ POMĚRY | kategoriální | 7 | 0.0 | Kódy: 1=přímý úsek; 2=přímý úsek po projetí zatáčkou ((do vzdálenosti cca 100 m od optického konce zatáčky)); 3=zatáčka; 4=křižovatka průsečná - čtyřramenná; 5=křižovatka styková - tříramenná; 6=křižovatka pěti a víceramenná; 7=kruhový objezd. |
+| `p34` | POČET ZÚČASTNĚNÝCH VOZIDEL | spojitý (počet) | 12 | 0.0 | počet zúčastněných vozidel |
+| `p35` | MÍSTO DOPRAVNÍ NEHODY | kategoriální | 19 | 0.0 | Kódy: 0=mimo křižovatku; 10=na kžižovatce (jedná-li se o křížení místních komunikací, účelových komunikací nebo jde o mezilehlou křižovatku (na sledovaném úseku ve sledovaných městech)); 11-18=uvnitř zóny 1-8 předmětné křižovatky; 19=na křižovatce (uvnitř hranic křižovatky definovaných pro systém evidence nehod (zóna 9)); 22-28=na vjezdové nebo výjezdové části větve při mimoúrovňovém křížení; 29=mimo zónu 11-19 a 22-28. |
+| `p36` | DRUH POZEMNÍ KOMUNIKACE | kategoriální | 7 | 0.0 | Kódů v číselníku: 9. |
+| `p37` | ČÍSLO POZEMNÍ KOMUNIKACE | kategoriální | 4033 | 55.6 | číslo pozemní komunikace (kód, ne číslo k počítání) |
+| `p38` | — (není v číselníku) | neurčeno | 10858 | 56.4 | v číselníku není seznam kódů |
+| `p39` | DRUH KŘIŽUJÍCÍ KOMUNIKACE | kategoriální | 7 | 85.3 | Kódy: 1=silnice 1. třídy; 2=silnice 2. třídy; 3=silnice 3. třídy; 6=místní komunikace; 7=účelová komunikace; 9=větev mimoúrovňové křižovatky. |
+
+## Tabulka `vozidla` (IVozidla.xls)
+
+jedna řádka = jedno vozidlo zúčastněné na nehodě. Řádků: 142709, sloupců: 21.
+
+| Sloupec | Význam (číselník) | Typ | Unikátních | % prázdných | Poznámka |
+|---|---|---|---|---|---|
+| `p1` | IDENTIFIKAČNÍ ČÍSLO | ID | 85518 | 0.0 | identifikační číslo nehody |
+| `id_vozidla` | — (není v číselníku) | ID | 17 | 0.0 | pořadové číslo vozidla v rámci nehody |
+| `p44` | DRUH VOZIDLA | kategoriální | 18 | 0.0 | Mimo číselník: 943 řádků, např. 19. Kódů v číselníku: 17. |
+| `p45a` | VÝROBNÍ ZNAČKA MOTOROVÉHO VOZIDLA | kategoriální | 86 | 0.8 | Kódů v číselníku: 100. |
+| `p45b` | ÚDAJE O VOZIDLE | spojitý | 242 | 17.4 | údaj závisí na druhu vozidla (objem, hmotnost, obsaditelnost) |
+| `p45d` | DRUH POHONU / PALIVA | kategoriální | 8 | 3.9 | Kódy: 1=diesel; 2=benzín; 3=LPG; 4=CNG; 5=elektro; 6=hybridní; 7=vodík; 0=nezjištěno/žádné. |
+| `p45f` | DRUH PNEUMATIK NA VOZIDLE | kategoriální | 5 | 19.9 | Kódy: 1=letní; 2=zimní; 3=celoroční; 0=nezjištěno. |
+| `p47` | ROK VÝROBY VOZIDLA | spojitý | 76 | 10.1 | poslední dvojčíslí roku výroby, 'XX' = nezjištěno |
+| `p48a` | CHARAKTERISTIKA VOZIDLA | kategoriální | 23 | 12.5 | Kódů v číselníku: 22. |
+| `p48b` | — (není v číselníku) | neurčeno | 10 | 12.5 | v číselníku není seznam kódů |
+| `p49` | SMYK | kategoriální | 3 | 12.5 | Kódy: 1=ano; 0=ne. |
+| `p50a` | VOZIDLO PO NEHODĚ | kategoriální | 6 | 9.5 | Kódy: 1=nedošlo k požáru; 2=došlo k požáru; 3=řidič ujel (- zjištěn); 4=řidič ujel (utekl) (- nezjištěn); 0=žádná z uvedených. |
+| `p50b` | ÚNIK PROVOZNÍCH, PŘEPRAVOVANÝCH HMOT | kategoriální | 5 | 12.5 | Kódy: 1=došlo k úniku pohonných hmot, oleje, chladícího média apod.; 2=došlo k úniku jiných nebezpečných látek (- pevných); 3=došlo k úniku jiných nebezpečných látek (- kapalných); 4=došlo k úniku jiných nebezpečných látek (- plynných); 0=žádné z uvedených. |
+| `p51` | ZPŮSOB VYPROŠTĚNÍ OSOB Z VOZIDLA | kategoriální | 4 | 12.5 | Kódy: 1=nebylo třeba užít násilí; 2=použitím páčidel apod.; 3=použitím speciální vyprošťovací techniky. |
+| `p52` | SMĚR JÍZDY NEBO POSTAVENÍ VOZIDLA | kategoriální | 56 | 0.0 | Mimo číselník: 17900 řádků, např. 0. Kódy: 1=vozidlo jedoucí - ve měru staničení (na komunikaci); 2=vozidlo odstavené, parkující (- ve směru staničení (na komunikaci)); 3=vozidlo jedoucí - proti směru staničení (na komunikaci); 4=vozidlo odstavené, parkující (- proti směru staničení (na komunikaci)); 5=vozidlo jedoucí - na komunikaci bez staničení; 6=vozidlo odstavené, parkující (- na komunikaci bez staničení); 10-99=zachycuje postavení vozidla při nehodě na křižovatce. |
+| `p53` | ŠKODA NA VOZIDLE | spojitý | 228 | 0.0 | škoda na vozidle ve stokorunách |
+| `p55a` | KATEGORIE ŘIDIČE | kategoriální | 11 | 16.1 | Kódů v číselníku: 10. |
+| `p55b` | — (není v číselníku) | neurčeno | 6 | 29.9 | v číselníku není seznam kódů |
+| `p56` | — (není v číselníku) | neurčeno | 91 | 0.0 | v číselníku není seznam kódů |
+| `p57` | STAV ŘIDIČE | kategoriální | 11 | 29.9 | Mimo číselník: 1853 řádků, např. 2. Kódů v číselníku: 11. |
+| `p58` | VNĚJŠÍ OVLIVNĚNÍ ŘIDIČE | kategoriální | 7 | 29.9 | Kódy: 1=řidič nebyl ovlivněn; 2=oslněn sluncem; 3=oslněn světlomety jiného vozidla; 4=ovlivněn jednáním jiného účastníka silničního provozu; 5=ovlivněn při vyhýbání lesní zvěří, domácímu zvířectvu apod.; 0=jiné ovlivnění. |
+
+## Tabulka `nasledky` (Inasledky.xls)
+
+jedna řádka = jedna osoba ve vozidle (následky ve vozidle). Řádků: 147686, sloupců: 9.
+
+| Sloupec | Význam (číselník) | Typ | Unikátních | % prázdných | Poznámka |
+|---|---|---|---|---|---|
+| `p1` | IDENTIFIKAČNÍ ČÍSLO | ID | 85465 | 0.0 | identifikační číslo nehody |
+| `id_vozidla` | — (není v číselníku) | ID | 11 | 0.0 | pořadové číslo vozidla v rámci nehody |
+| `p59a` | OZNAČENÍ OSOBY | kategoriální | 5 | 12.8 | Kódy: 1=řidič; 2=spolucestující na předním sedadle vedle řidiče nebo spolujezdec (cestující) na motocyklu, jízdním kole; 3=spolucestující na zadním sedadle; 4=ostatní spolucestující (i v postranním vozíku motocyklu). |
+| `p59b` | BLIŽŠÍ OZNAČENÍ OSOBY | kategoriální | 9 | 13.3 | Kódy: 1=s přilbou (pouze u motocyklistů, příp.cyklistů); 2=bez přilby (pouze u motocyklistů, příp.cyklistů); 3=připoutaný bezpečnostními pásy (i na zadních sedadlech); 4=nepřipoutaný bezpečnostními pásy; 5=sedící v dětské sedačce; 6=vozidlo nevybaveno dětskou sedačkou; 7=bezpečnostní vak (airbag) v činnosti - osoba připoutaná; 8=bezpečnostní vak (airbag) v činnosti - osoba nepřipoutaná. |
+| `p59c` | POHLAVÍ OSOBY | kategoriální | 5 | 13.3 | Kódy: 1=muž; 2=žena; 3=chlapec (do 15 let); 4=dívka (do 15 let). |
+| `p59d` | VĚK OSOBY | spojitý | 114 | 2.8 | věk osoby |
+| `p59e` | STÁTNÍ PŘÍSLUŠNOST (STÁT) | kategoriální | 119 | 13.3 | státní příslušnost; číselník států není v XLSX |
+| `p59f` | POSKYTNUTÍ PRVNÍ POMOCI | kategoriální | 7 | 13.3 | Kódy: 1=nebylo třeba poskytnout; 2=poskytnuto osádkou vozidel zúčastněných na nehodě; 3=jinou osobou; 4=leteckou záchrannou službou; 5=vozidlem RZP; 6=nebyla poskytnuta, ale bylo nutno poskytnout. |
+| `p59g` | NÁSLEDKY | kategoriální | 5 | 11.0 | Kódy: 1=usmrcení; 2=těžké zranění; 3=lehké zranění; 4=bez zranění. |
+
+## Tabulka `chodci` (Ichodci.xls)
+
+jedna řádka = jeden chodec (následky na chodcích). Řádků: 3171, sloupců: 14.
+
+| Sloupec | Význam (číselník) | Typ | Unikátních | % prázdných | Poznámka |
+|---|---|---|---|---|---|
+| `p1` | IDENTIFIKAČNÍ ČÍSLO | ID | 2999 | 0.0 | identifikační číslo nehody |
+| `p29` | KATEGORIE CHODCE | kategoriální | 5 | 0.0 | Kódy: 1=muž; 2=žena; 3=dítě (do 15 let); 4=skupina dětí; 5=jiná skupina. |
+| `p29a` | REFLEXNÍ PRVKY U CHODCE | kategoriální | 3 | 0.5 | Kódy: 1=Ano; 2=Ne. |
+| `p29b` | CHODEC NA OSOBNÍM PŘEPRAVNÍKU | kategoriální | 3 | 0.5 | Kódy: 1=Ano; 2=Ne. |
+| `p30` | STAV CHODCE | kategoriální | 8 | 0.0 | Kódů v číselníku: 10. |
+| `p30a` | ALKOHOL U CHODCE PŘÍTOMEN | kategoriální | 8 | 0.0 | Kódů v číselníku: 10. |
+| `p30b` | DRUH DROGY U CHODCE | kategoriální | 6 | 0.0 | Kódů v číselníku: 9. |
+| `p31` | CHOVÁNÍ CHODCE | kategoriální | 9 | 0.0 | Mimo číselník: 794 řádků, např. 0. Kódy: 1=správné, přiměřené; 2=špatný odhad vzdálenosti a rychlosti vozidla; 3=náhlé vstoupení do vozovky (z chodníku, krajnice); 4=náhlé vstoupení do vozovky (z nástupního nebo dělícího ostrůvku); 5=zmatené, zbrklé , nerozhodné jednání; 6=náhlá změna směru chůze; 7=náraz do vozidla z boku; 8=hra dětí na vozovce. |
+| `p32` | SITUACE V MÍSTĚ NEHODY | kategoriální | 11 | 0.0 | Kódů v číselníku: 11. |
+| `p33c` | pohlaví osoby | kategoriální | 4 | 0.0 | Kódy: 1=muž; 2=žena; 3=chlapec (do 15 let); 4=dívka (do 15 let). |
+| `p33d` | věk chodce | spojitý | 108 | 0.0 | věk chodce |
+| `p33e` | státní příslušnost (stát) | kategoriální | 47 | 0.0 | státní příslušnost; číselník států není v XLSX |
+| `p33f` | poskytnutí první pomoci | kategoriální | 6 | 0.0 | Kódy: 1=nebylo třeba poskytnout; 2=poskytnuta osádkou vozidel zúčastněných na nehodě; 3=jinou osobou; 4=leteckou záchrannou službou; 5=vozidlem RZP; 6=neybyla poskytnuta, ale bylo nutno poskytnout. |
+| `p33g` | následky | kategoriální | 4 | 0.0 | Kódy: 1=usmrcení; 2=těžké zranění; 3=lehké zranění; 4=bez zranění. |
+
+## Tabulka `gps` (IntGPS.xls)
+
+jedna řádka = souřadnice a místopis jedné nehody. Řádků: 85518, sloupců: 7.
+
+| Sloupec | Význam (číselník) | Typ | Unikátních | % prázdných | Poznámka |
+|---|---|---|---|---|---|
+| `p1` | IDENTIFIKAČNÍ ČÍSLO | ID | 85518 | 0.0 | identifikační číslo nehody |
+| `d` | souřadnice X | spojitý | 66329 | 0.0 | souřadnice X (podle číselníku); souřadnicový systém nutno ověřit |
+| `e` | souřadnice Y | spojitý | 71629 | 0.0 | souřadnice Y (podle číselníku); souřadnicový systém nutno ověřit |
+| `h` | — (není v číselníku) | neurčeno | 6298 | 0.0 | v číselníku není seznam kódů |
+| `i` | — (není v číselníku) | neurčeno | 453 | 99.3 | v číselníku není seznam kódů |
+| `j` | — (není v číselníku) | neurčeno | 358 | 99.5 | v číselníku není seznam kódů |
+| `k` | — (není v číselníku) | neurčeno | 7 | 0.0 | v číselníku není seznam kódů |
+
+## Rozhodnutí o čištění
+
+Rozhodnutí z konzultace nad daty. Stav: **rozhodnuto, zatím neimplementováno** (provede skript
+`src/04_clean_pcr.py`). Čísla níže byla ověřena v surových datech.
+
+### Čas nehody (`p2b`)
+- Ověřeno: hodina je vždy 0–23 nebo 25, minuta vždy 0–59 nebo 60; jiné vzory se nevyskytují.
+  Hodina 25 se vyskytuje jen jako `2560` (13 433 řádků). Minuta 60 s platnou hodinou: 3 779 řádků.
+  Platný čas: 68 306 řádků.
+- Kontrola: rozdělení hodin u `MM = 60` a u platného času se liší nejvýše o 1,1 procentního bodu.
+- Rozhodnutí: `hodina` = HH pro HH 0–23 (i při MM = 60), jinak NA. Minuty se nepoužívají.
+  Nový sloupec `cas_kvalita`: **přesný** (HH ≤ 23, MM ≤ 59), **jen hodina** (HH ≤ 23, MM = 60),
+  **neznámý** (HH = 25).
+
+### Hmotná škoda
+- `skoda_kc` = `p14*100` **bez násobení**. Důkaz: součet hodnot je 8 346 912 600 Kč = 8 346,9 mil. Kč,
+  což odpovídá oficiálnímu údaji PČR za 2025; po vynásobení stem by vyšlo 834 691 mil. Kč.
+  Hodnoty jsou celé stokoruny (žádná nemá desetinnou část), hvězdička v názvu sloupce je zbytek
+  z formuláře.
+- `skoda_vozidla_kc` = `p53 × 100` (číselník: škoda ve stokorunách). Důkaz (součty přes vozidla
+  každé nehody, `p14` porovnáno se součtem `p53`):
+  - `p14 ≥ Σp53` platí u 100 % nehod bez násobení i po něm, test sám tedy jednotky nerozliší;
+  - rozhoduje vztah `p14` a `100·Σp53`: u 76 966 nehod s nenulovým `p14` i `Σp53` není žádný případ
+    `p14 < 100·Σp53`; `p14 = 100·Σp53` přesně platí u 71,1 % a `p14 > 100·Σp53` u 28,9 % (medián rozdílu 10 000 Kč);
+  - Σp53 × 100 = 7 267,0 mil. Kč (87 % celkové škody), bez násobení by vozidla tvořila 0,9 %;
+  - `p53` nemá prázdné ani nečíselné hodnoty.
+- Nehody s `p14 = 0` a zároveň `Σp53 > 0`: **0**, proto se u žádné nehody `skoda_kc` nenastavuje na NA.
+  (Pravidlo: kdyby jich bylo víc než pár, `skoda_kc` = NA a zdokumentovat.)
+- Na úrovni nehody: `skoda_mimo_vozidla_kc = skoda_kc − Σ skoda_vozidla_kc` (záporné hodnoty → NA)
+  a `skoda_mimo_vozidla` (bool) = `skoda_mimo_vozidla_kc > 0`. Popis: škoda mimo vozidla; obsah `p14`
+  nad rámec vozidel číselník neuvádí. Ověřeno: záporný rozdíl nemá žádná nehoda;
+  `skoda_mimo_vozidla` = True u 27 696 nehod (32,4 %), 57 822 nehod má rozdíl 0
+  (z toho 3 106 s `p14 = 0`).
+- Upozornění: u 5 446 nehod je `p14 > 0`, ale `Σp53 = 0`; jejich celá škoda se tak započte jako škoda
+  mimo vozidla (`skoda_mimo_vozidla` = True). Význam „mimo vozidla“ zde proto není ověřen
+  (číselník nepopisuje, co `p14` obsahuje nad rámec vozidel).
+- Složení těchto 5 446 nehod podle druhu nehody `p6` (n = počet nehod, % = podíl ve skupině / u všech
+  85 518 nehod, „podíl druhu“ = jaká část všech nehod daného druhu do skupiny patří):
+
+  | `p6` | Druh nehody (číselník) | Skupina n | Skupina % | Všechny n | Všechny % | Podíl druhu |
+  |---|---|---|---|---|---|---|
+  | 0 | jiný druh nehody | 161 | 3,0 | 2 332 | 2,7 | 6,9 % |
+  | 1 | srážka s jedoucím nekolejovým vozidlem | 40 | 0,7 | 25 306 | 29,6 | 0,2 % |
+  | 2 | srážka s vozidlem zaparkovaným, odstaveným | 63 | 1,2 | 23 936 | 28,0 | 0,3 % |
+  | 3 | srážka s pevnou překážkou | 4 927 | 90,5 | 21 468 | 25,1 | 23,0 % |
+  | 4 | srážka s chodcem | 64 | 1,2 | 2 816 | 3,3 | 2,3 % |
+  | 5 | srážka s lesní zvěří | 8 | 0,1 | 2 580 | 3,0 | 0,3 % |
+  | 6 | srážka s domácím zvířetem | 41 | 0,8 | 366 | 0,4 | 11,2 % |
+  | 7 | srážka s vlakem | 5 | 0,1 | 120 | 0,1 | 4,2 % |
+  | 8 | srážka s tramvají | 1 | 0,0 | 359 | 0,4 | 0,3 % |
+  | 9 | havárie | 136 | 2,5 | 6 235 | 7,3 | 2,2 % |
+
+  Srážky jedoucích vozidel (`p6 = 1`) jsou zastoupeny málo (0,7 % skupiny proti 29,6 % u všech nehod);
+  skupinu tvoří z 90,5 % srážky s pevnou překážkou. Skupina má také průměrně méně vozidel na nehodu
+  (1,03 oproti 1,67) a málokdy jde o nehodu s následky na životě (`p9 = 1`: 2,3 % proti 25,6 %).
+  Zaznamenáno bez dalšího opatření.
+
+### Kódy mimo číselník (hodnoty se ponechají, přidá se popisek)
+| Sloupec | Kód v datech | Popisek |
+|---|---|---|
+| `p27` | 51, 52 (746 řádků) | mimo číselník (51), mimo číselník (52) |
+| `p44` | 19 (943 řádků) | mimo číselník (19) |
+| `p15` | 0 (115 řádků) | mimo číselník (0) |
+| `p52` | 17900 řádků (0: 17900) | mimo číselník (<kód>) |
+| `p57` | 2 (1 853 řádků) | viz níže (domněnka) |
+- `p44` kód 18 je v číselníku uveden dvakrát; popisek je „jiný druh vozidla / koloběžka“.
+- **`p57` kód 2 – domněnka odvozená z dat, ne z číselníku.** Číselník zná kódy 21 („unaven, usnul“)
+  a 22 („náhlá fyzická indispozice“), kód 2 neuvádí. V datech se 21 a 22 nevyskytují ani jednou,
+  zatímco 2 je u 1 853 vozidel a všechny ostatní kódy z číselníku (0, 1, 3–9) se vyskytují. Proto se
+  předpokládá, že 2 je sloučení 21 a 22. Popisek: „unaven, usnul / náhlá fyzická indispozice
+  (pravděpodobně sloučené kódy 21/22)“. Potvrzení od PČR chybí.
+
+### Sloupce vyřazené ze zpracování (nejsou v číselníku, nelze je interpretovat)
+`nehody`: `p38`; `vozidla`: `p48b`, `p55b`, `p56`; `gps`: `h`, `i`, `j`, `k`.
+
+### Odloženo
+Souřadnice `d`, `e` (souřadnicový systém není v číselníku) se řeší v samostatném kroku.
