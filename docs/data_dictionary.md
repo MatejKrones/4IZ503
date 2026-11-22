@@ -272,6 +272,10 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
   | 19 | 2 365 | 50,19, 12,72 | Karlovarský | z polohy |
 
   (Počty a mediány jsou jen pro nehody s `gps_ok = True`; 4 nehody s nulovými souřadnicemi, všechny s kódem 07, v nich nejsou, celkem má kód 07 9 203 nehod.)
+- Ověření polygony okresů RÚIAN (krok 08): u každého kódu `p4a` leží 99,4 až 100 % nehod v odpovídajícím kraji
+  (nejnižší `06` Jihomoravský 99,4 %, `00` Praha 99,96 %, `01` Středočeský 99,91 %; ostatní ≥ 99,94 %). Přiřazení
+  názvů krajů ke kódům tedy platí; oficiální číselník PČR pořád chybí. Rozpory: 55 nehod (0,06 %) má jiný kraj
+  podle `p4a` a podle polygonu.
 - Sloupec `kraj` (kód v `kraj_kod`, původně `p4a`) obsahuje název kraje; popis sloupce v metadatech parquetu tuto domněnku uvádí.
 - Ověření rozpětí (nehody s `gps_ok = True`, vzdálenost bodu od mediánu polohy jeho kódu `p4a`):
   - 37 z 85 514 nehod (0,04 %) leží dál než 100 km od mediánu svého kódu, 27 dál než 150 km;
@@ -307,6 +311,38 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
 
 
 
+
+### Okres a obyvatelé okresu (krok 08, `src/08_join_territory.py`)
+- **Vrstva okresů** (RÚIAN, ČÚZK, `OKRESY_P.shp`, EPSG:5514): 77 polygonů, Praha je jeden okres. Sloupce: `KOD`
+  (kód okresu v RÚIAN, 4 číslice, Praha 9999), `NAZEV`, `LAU1_KOD` (kód LAU 1 „CZ0xxx“, Praha CZ0100), `VUSC_KOD`
+  (kód kraje RÚIAN), `NUTS3_KOD`. Jako `okres_kod` se používá **`LAU1_KOD`**, protože stejný kód používá ČSÚ.
+  Názvy okresů jsou ze zdroje (Praha = „území Hlavního města Prahy“); název kraje je z `VUSC_P.shp` (14 krajů).
+- **Prostorové přiřazení** (`sjoin`, `within`, EPSG:5514): všech 85 514 nehod s `gps_ok` leží uvnitř některého okresu
+  (`polygon`), žádná nehoda nepotřebovala přiřazení k nejbližšímu okresu do 500 m (`polygon_nejblizsi`: 0).
+  4 nehody s nulovými souřadnicemi dostaly okres z tabulky PČR (`tabulka_pcr`).
+- **Dvojice (`kraj_kod`, `okres_kod`) z PČR** odpovídají okresům: 80 dvojic, z toho 73 s podílem nejčastějšího okresu
+  z polygonu ≥ 95 %. Tabulka je v `data/interim/map_okres_pcr.csv`. Dvojice pod 95 %:
+
+  | `kraj_kod` | `okres_kod` | Nehod | Nejčastější okres z polygonu | Podíl | Druhý okres | Podíl |
+  |---|---|---|---|---|---|---|
+  | 03 | 11 | 986 | Plzeň-sever | 51,6 % | Plzeň-jih | 48,3 % |
+  | 01 | 14 | 1 478 | Praha-východ | 66,0 % | Praha-západ | 33,7 % |
+  | 01 | 04 | 1 011 | Kolín | 89,0 % | Praha-východ | 10,0 % |
+  | 06 | 01 | 469 | Blansko | 90,4 % | Praha | 3,2 % |
+  | 18 | 11 | 604 | Semily | 90,6 % | Jablonec nad Nisou | 5,1 % |
+  | 03 | 01 | 596 | Domažlice | 93,6 % | Plzeň-jih | 5,7 % |
+  | 18 | 01 | 1 222 | Česká Lípa | 94,9 % | Liberec | 5,1 % |
+
+  Dvojice 06/01 obsahuje skupinu odlehlých bodů z kroku o `p4a` (patří k nim nehody po celé ČR). Čtyři nehody bez GPS
+  mají všechny dvojici s podílem 100 %, takže přiřazení podle tabulky je u nich jednoznačné.
+- **Obyvatelé okresů** (ČSÚ, k 1. 1. 2025): soubor `1300722501.xlsx` má víceřádkovou hlavičku (řádky 0–5, data od řádku
+  s kódem `CZ0`, sloupec 0 = kód území, 1 = název, 2 = počet obyvatel celkem). Okresy mají kód `CZ0` + 3 znaky (76 řádků).
+  ČSÚ nemá Prahu jako okres `CZ0100`, ale jen jako kraj `CZ010` – to je jediný převod kódů (ostatních 76 okresů má kód
+  shodný s `LAU1_KOD`). Výsledek 77/77 shod; Σ obyvatel 77 okresů = 10 909 500 = řádek „Česko“.
+  Křížová kontrola se součtem obcí v `1300722503.xlsx` (6 258 obcí, tam má Praha kód `CZ0100`): 77/77 okresů se shoduje.
+- **Kraj z polygonu vs PČR:** počty nehod podle kraje se liší nejvýš o 34 (Jihomoravský kraj: PČR 5 567, polygon 5 533;
+  Praha 11 014 vs 11 029; Středočeský 13 857 vs 13 850); 55 nehod (0,06 %) má jiný kraj. Výsledná tabulka
+  `nehody_uzemi.parquet` používá kraj z polygonu okresu.
 
 ## Rozhodnutí – časování počasí ČHMÚ
 
@@ -472,7 +508,7 @@ Vygenerováno skripty `src/04_clean_pcr.py` a `src/05_coordinates.py` ze souboru
 | `id_nehody` | `p1` | klíč | IDENTIFIKAČNÍ ČÍSLO |
 | `datum` | `p2a` | hodnota | den, měsíc, rok |
 | `kraj_kod` | `p4a` | kód | kraj |
-| `kraj` | `p4a` | popisek | popisek kódu p4a z číselníku (kraj); neznámý kód = 'mimo číselník (kód)'; přiřazení kódů ke krajům NENÍ v číselníku PČR (domněnka: kódy 01, 04, 07, 15 potvrdil autor, ostatní odvozeny z polohy nehod) |
+| `kraj` | `p4a` | popisek | popisek kódu p4a z číselníku (kraj); neznámý kód = 'mimo číselník (kód)'; přiřazení kódů ke krajům NENÍ v číselníku PČR (kódy 01, 04, 07, 15 potvrdil autor, ostatní odvozeny z polohy nehod; ověřeno polygony okresů RÚIAN v kroku 08: 99,4-100 % nehod každého kódu leží v daném kraji) |
 | `okres_kod` | `p4b` | kód | okres |
 | `utvar_kod` | `p4c` | kód | útvar |
 | `lokalita_kod` | `p5a` | kód | LOKALITA NEHODY |

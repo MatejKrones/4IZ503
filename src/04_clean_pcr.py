@@ -45,8 +45,8 @@ DOKUMENTACE = Path("docs/data_dictionary.md")
 MAX_NESOULAD_P14 = 5  # kolik nehod s p14 = 0 a součtem škod vozidel > 0 ještě tolerujeme
 
 # Kódy krajů p4a. DOMĚNKA: číselník krajů PČR není v XLSX ani na webu PČR (hledáno).
-# Kódy 01, 04, 07, 15 potvrdil autor; ostatní jsou přiřazeny podle mediánu polohy nehod
-# (viz docs/data_dictionary.md, sekce "Kraj p4a").
+# Kódy 01, 04, 07, 15 potvrdil autor; ostatní jsou přiřazeny podle mediánu polohy nehod a ověřeny
+# polygony okresů v kroku 08 (viz docs/data_dictionary.md, sekce "Kraj p4a").
 P4A_KRAJ = {
     "00": "Hl. m. Praha", "01": "Středočeský kraj", "02": "Jihočeský kraj", "03": "Plzeňský kraj",
     "04": "Ústecký kraj", "05": "Královéhradecký kraj", "06": "Jihomoravský kraj",
@@ -97,8 +97,8 @@ ODVOZENE_VOZIDLA = {
 }
 # Doplňující poznámky k popiskům, které jsou domněnkou
 POZNAMKY_POPISKU = {
-    "p4a": "přiřazení kódů ke krajům NENÍ v číselníku PČR (domněnka: kódy 01, 04, 07, 15 potvrdil autor, "
-           "ostatní odvozeny z polohy nehod)",
+    "p4a": "přiřazení kódů ke krajům NENÍ v číselníku PČR (kódy 01, 04, 07, 15 potvrdil autor, ostatní odvozeny "
+           "z polohy nehod; ověřeno polygony okresů RÚIAN v kroku 08: 99,4-100 % nehod každého kódu leží v daném kraji)",
     "p57": "kód 2 = domněnka (pravděpodobně sloučené kódy 21/22)",
 }
 
