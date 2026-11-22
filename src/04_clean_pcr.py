@@ -1,29 +1,32 @@
-"""Krok 04: čištění dat Policie ČR podle sekce "Rozhodnutí o čištění" v docs/data_dictionary.md.
+"""Krok 04: čištění dat Policie ČR a přejmenování sloupců na čitelné snake_case názvy.
 
 Vstup:  data/interim/pcr_{nehody,vozidla,gps}.parquet   (výstup kroku 03_load_pcr.py)
-        data/raw/pcr/Položky_formuláře_WEB_aktualizace.xlsx  (číselník, jen pro popisky kódů)
+        data/raw/pcr/Položky_formuláře_WEB_aktualizace.xlsx  (číselník: významy a popisky kódů)
 Výstup: data/interim/pcr_{nehody,vozidla,gps}_clean.parquet
+        data/interim/column_map.csv                  (mapování názvů: nový název <-> kód PČR)
+        docs/data_dictionary.md                      (sekce "Mapování názvů sloupců")
 
-Co skript dělá:
+Čištění podle sekce "Rozhodnutí o čištění" v docs/data_dictionary.md:
 nehody
 - p2b (čas) -> hodina (0-23, jinak NA) a cas_kvalita ("přesný" / "jen hodina" / "neznámý"),
   sloupec p2b se zahodí (minuty se nepoužívají),
 - p14*100 -> skoda_kc (hodnota se NEnásobí, už je v Kč),
-- škoda na vozidlech se sečte přes vozidla nehody (viz vozidla) a odvodí se
+- škoda na vozidlech se sečte přes vozidla nehody; odvodí se
   skoda_mimo_vozidla_kc = skoda_kc - skoda_vozidla_kc (záporné -> NA)
   a skoda_mimo_vozidla (bool) = skoda_mimo_vozidla_kc > 0,
-- popisky kódů p15, p27 (kód mimo číselník -> "mimo číselník (<kód>)"),
-- popisek kraje p4a_popis (přiřazení kódů ke krajům je domněnka, v číselníku PČR není),
 - sloupec p38 se zahodí (není v číselníku).
 vozidla
 - p53 (stokoruny) -> skoda_vozidla_kc = p53 * 100, původní p53 se zahodí,
-- popisky kódů p44, p52, p57 (p57 kód 2 = domněnka, viz dokumentace),
 - sloupce p48b, p55b, p56 se zahodí (nejsou v číselníku).
 gps
-- ponechá jen p1, d, e (souřadnice se řeší v dalším kroku; h, i, j, k se zahodí).
-parquet
-- ke každému sloupci uloží do metadat schématu popis (klíč "description"): význam z číselníku,
-  u odvozených sloupců vlastní popis.
+- ponechá jen p1, d, e (souřadnice se řeší v kroku 05; h, i, j, k se zahodí).
+
+Přejmenování (df.rename):
+- kategoriální sloupec pNN -> <nazev>_kod (původní kód PČR) + nový sloupec <nazev> s popiskem z číselníku
+  (kód mimo číselník -> "mimo číselník (<kód>)"; p57 kód 2 a kraje p4a jsou domněnky, viz dokumentace),
+- ostatní sloupce dostanou čitelný název (p1 -> id_nehody, p13a -> usmrceno, ...),
+- typy sloupců se zatím NEMĚNÍ (všechno z PČR zůstává text),
+- do metadat parquetu se ke každému sloupci uloží "description" (význam) a "pcr_column" (původní kód PČR).
 
 Spuštění z kořene repozitáře:  python src/04_clean_pcr.py
 """
@@ -36,6 +39,8 @@ import pyarrow.parquet as pq
 
 INTERIM = Path("data/interim")
 CISELNIK = Path("data/raw/pcr/Položky_formuláře_WEB_aktualizace.xlsx")
+MAPA_CSV = INTERIM / "column_map.csv"
+DOKUMENTACE = Path("docs/data_dictionary.md")
 
 MAX_NESOULAD_P14 = 5  # kolik nehod s p14 = 0 a součtem škod vozidel > 0 ještě tolerujeme
 
@@ -47,6 +52,54 @@ P4A_KRAJ = {
     "04": "Ústecký kraj", "05": "Královéhradecký kraj", "06": "Jihomoravský kraj",
     "07": "Moravskoslezský kraj", "14": "Olomoucký kraj", "15": "Zlínský kraj",
     "16": "Kraj Vysočina", "17": "Pardubický kraj", "18": "Liberecký kraj", "19": "Karlovarský kraj",
+}
+
+# ---------------------------------------------------------------- pojmenování sloupců
+# kategoriální sloupce: kód PČR -> základ názvu (vznikne <základ>_kod a <základ> s popiskem)
+KATEGORIE_NEHODY = {
+    "p4a": "kraj", "p5a": "lokalita", "p6": "druh_nehody", "p7": "druh_srazky",
+    "p8": "druh_prekazky", "p8a": "druh_zvere", "p9": "charakter_nehody", "p10": "zavineni",
+    "p11": "alkohol_vinik", "p11a": "drogy_vinik", "p12": "hlavni_pricina",
+    "p15": "povrch_vozovky", "p16": "stav_povrchu", "p17": "stav_komunikace",
+    "p18": "povetrnostni_podminky", "p19": "viditelnost", "p20": "rozhledove_pomery",
+    "p21": "deleni_komunikace", "p22": "situovani_nehody", "p23": "rizeni_provozu",
+    "p24": "mistni_uprava_prednosti", "p27": "specificke_misto", "p28": "smerove_pomery",
+    "p35": "misto_nehody", "p36": "druh_komunikace", "p39": "druh_krizici_komunikace",
+}
+# kategoriální sloupce bez seznamu kódů v číselníku -> jen <název>_kod
+JEN_KOD_NEHODY = {"p4b": "okres_kod", "p4c": "utvar_kod"}  # názvy podle číselníku PČR (okres, útvar)
+OSTATNI_NEHODY = {
+    "p1": "id_nehody", "p2a": "datum", "p13a": "usmrceno", "p13b": "tezce_zraneno",
+    "p13c": "lehce_zraneno", "p34": "pocet_vozidel", "p37": "cislo_komunikace",
+}
+KATEGORIE_VOZIDLA = {
+    "p44": "druh_vozidla", "p45a": "znacka", "p45d": "pohon", "p45f": "pneumatiky",
+    "p48a": "charakteristika_vozidla", "p49": "smyk", "p50a": "stav_po_nehode", "p50b": "unik_hmot",
+    "p51": "vyprosteni", "p52": "smer_jizdy", "p55a": "kategorie_ridice", "p57": "stav_ridice",
+    "p58": "ovlivneni_ridice",
+}
+OSTATNI_VOZIDLA = {"p1": "id_nehody", "p45b": "udaj_o_vozidle", "p47": "rok_vyroby_dvojcisli"}
+OSTATNI_GPS = {"p1": "id_nehody"}  # d, e zůstávají (surové souřadnice, řeší krok 05)
+
+# Odvozené / nové sloupce: název -> (z čeho vznikl, popis). Mají už čitelný název.
+ODVOZENE_NEHODY = {
+    "hodina": ("p2b", "hodina nehody 0-23 z p2b; NA = čas neznámý (p2b = 2560)"),
+    "cas_kvalita": ("p2b", "kvalita času z p2b: přesný / jen hodina (minuta 60 = neznámá) / neznámý (hodina 25)"),
+    "skoda_kc": ("p14*100", "celková hmotná škoda v Kč (z p14*100, hodnota už je v Kč, součet = 8 346,9 mil. Kč)"),
+    "skoda_vozidla_kc": ("p53", "součet škod na vozidlech nehody v Kč (součet p53 × 100; p53 je ve stokorunách)"),
+    "skoda_mimo_vozidla_kc": ("p14*100, p53", "skoda_kc minus skoda_vozidla_kc v Kč; škoda mimo vozidla, "
+                                              "obsah p14 nad rámec vozidel číselník neuvádí"),
+    "skoda_mimo_vozidla": ("p14*100, p53", "škoda mimo vozidla; True = skoda_mimo_vozidla_kc > 0"),
+}
+ODVOZENE_VOZIDLA = {
+    "id_vozidla": ("id_vozidla", "pořadové číslo vozidla v rámci nehody (v číselníku není, spolu s id_nehody tvoří klíč)"),
+    "skoda_vozidla_kc": ("p53", "škoda na vozidle v Kč (p53 × 100; p53 je ve stokorunách)"),
+}
+# Doplňující poznámky k popiskům, které jsou domněnkou
+POZNAMKY_POPISKU = {
+    "p4a": "přiřazení kódů ke krajům NENÍ v číselníku PČR (domněnka: kódy 01, 04, 07, 15 potvrdil autor, "
+           "ostatní odvozeny z polohy nehod)",
+    "p57": "kód 2 = domněnka (pravděpodobně sloučené kódy 21/22)",
 }
 
 
@@ -74,7 +127,8 @@ def nacti_ciselnik(cesta: Path) -> dict:
         elif c1 != "" and klic:
             hodnoty = polozky[klic]["hodnoty"]
             kod = c1[:-2] if c1.endswith(".0") else c1
-            text = (c2 + (f" ({c3})" if c3 else "")).strip()
+            # bližší definice připojíme v závorce (pokud už v závorce není)
+            text = (c2 + (f" {c3}" if c3.startswith("(") else f" ({c3})" if c3 else "")).strip()
             if kod in hodnoty and hodnoty[kod] != text:
                 text = hodnoty[kod] + " / " + text  # stejný kód, dva významy (p44: 18)
             hodnoty[kod] = text
@@ -83,62 +137,108 @@ def nacti_ciselnik(cesta: Path) -> dict:
     return polozky
 
 
-def nacti_popisky(ciselnik: dict, sloupce: list[str]) -> dict:
-    """Vrátí {sloupec: {kód: popisek}} pro zadané položky číselníku."""
-    return {s: ciselnik[s]["hodnoty"] for s in sloupce}
+def popisek_kodu(hodnota: str, slovnik: dict):
+    """Popisek kódu; prázdná hodnota -> NA, neznámý kód -> 'mimo číselník (kód)'."""
+    if hodnota == "":
+        return pd.NA
+    return slovnik.get(normalizuj(hodnota), f"mimo číselník ({hodnota})")
 
 
-# Popisy sloupců, které nejsou v číselníku (odvozené sloupce a sloupec, který číselník nezná)
-VLASTNI_POPISY = {
-    "id_vozidla": "pořadové číslo vozidla v rámci nehody (v číselníku není, spolu s p1 tvoří klíč)",
-    "hodina": "hodina nehody 0-23 z p2b; NA = čas neznámý (p2b = 2560)",
-    "cas_kvalita": "kvalita času z p2b: přesný / jen hodina (minuta 60 = neznámá) / neznámý (hodina 25)",
-    "skoda_kc": "celková hmotná škoda v Kč (z p14*100, hodnota už je v Kč, součet = 8 346,9 mil. Kč)",
-    "skoda_vozidla_kc": "součet škod na vozidlech nehody v Kč (součet p53 × 100; p53 je ve stokorunách)",
-    "skoda_mimo_vozidla_kc": "skoda_kc minus skoda_vozidla_kc v Kč; škoda mimo vozidla, "
-                             "obsah p14 nad rámec vozidel číselník neuvádí",
-    "skoda_mimo_vozidla": "škoda mimo vozidla; True = skoda_mimo_vozidla_kc > 0",
-    "p4a_popis": "kraj podle kódu p4a; přiřazení kódů ke krajům NENÍ v číselníku PČR (domněnka: "
-                 "kódy 01, 04, 07, 15 potvrdil autor, ostatní odvozeny z polohy nehod)",
-    "p15_popis": "popisek kódu p15 z číselníku; neznámý kód = 'mimo číselník (kód)'",
-    "p27_popis": "popisek kódu p27 z číselníku; neznámý kód = 'mimo číselník (kód)'",
-    "p44_popis": "popisek kódu p44 z číselníku; neznámý kód = 'mimo číselník (kód)'",
-    "p52_popis": "popisek kódu p52 z číselníku; neznámý kód = 'mimo číselník (kód)'",
-    "p57_popis": "popisek kódu p57 z číselníku; kód 2 = domněnka (sloučené kódy 21/22); "
-                 "neznámý kód = 'mimo číselník (kód)'",
-}
-
-
-def zapis_parquet(df: pd.DataFrame, cesta: Path, ciselnik: dict, navic: dict | None = None) -> None:
-    """Uloží DataFrame do parquetu; ke každému sloupci přidá do metadat klíč 'description'.
-    `navic` přebíjí popisy pro sloupce, které mají v dané tabulce jiný význam."""
-    tabulka = pa.Table.from_pandas(df, preserve_index=False)
-    pole = []
-    for f in tabulka.schema:
-        popis = ((navic or {}).get(f.name) or VLASTNI_POPISY.get(f.name)
-                 or (ciselnik.get(f.name) or {}).get("nazev"))
-        assert popis, f"chybí popis sloupce {f.name}"
-        pole.append(f.with_metadata({"description": popis}))
-    pq.write_table(tabulka.cast(pa.schema(pole, metadata=tabulka.schema.metadata)), cesta)
-
-
-def pridej_popisek(df: pd.DataFrame, sloupec: str, popisky: dict, vlastni: dict | None = None):
-    """Přidá sloupec <sloupec>_popis. Prázdná hodnota -> NA, neznámý kód -> 'mimo číselník (kód)'."""
+def slovnik_kodu(popisky: dict, vlastni: dict | None = None) -> dict:
+    """{normalizovaný kód: popisek}; rozsah kódů '10-99' se rozbalí."""
     slovnik = {}
     for kod, text in popisky.items():
-        m = re.fullmatch(r"(\d+)-(\d+)", kod)  # rozsah kódů (p52: 10-99)
+        m = re.fullmatch(r"(\d+)-(\d+)", kod)
         if m:
             slovnik.update({str(i): text for i in range(int(m[1]), int(m[2]) + 1)})
         else:
             slovnik[normalizuj(kod)] = text
     slovnik.update(vlastni or {})
+    return slovnik
 
-    def popis(hodnota):
-        if hodnota == "":
-            return pd.NA
-        return slovnik.get(normalizuj(hodnota), f"mimo číselník ({hodnota})")
 
-    df[f"{sloupec}_popis"] = df[sloupec].map(popis)
+# ---------------------------------------------------------------- přejmenování + mapování
+def prejmenuj(df, tabulka, kategorie, jen_kod, ostatni, odvozene, ciselnik, kraje=None):
+    """Přidá popisky, přejmenuje sloupce (df.rename) a vrátí (df, řádky mapování názvů).
+
+    Pořadí sloupců: <nazev>_kod je hned před popiskem <nazev>, odvozené sloupce jsou na konci.
+    """
+    radky = []  # (tabulka, novy_nazev, kod_pcr, role, popis)
+
+    def vyznam(pcr):
+        return ciselnik[pcr]["nazev"]
+
+    # 1) popisky ke kategoriálním sloupcům (počítají se z původního kódu)
+    popisky = {}
+    for pcr, nazev in kategorie.items():
+        hodnoty = kraje if pcr == "p4a" else ciselnik[pcr]["hodnoty"]
+        assert hodnoty, f"{pcr}: v číselníku není seznam kódů"
+        vlastni = {"2": "unaven, usnul / náhlá fyzická indispozice (pravděpodobně sloučené kódy 21/22)"} \
+            if pcr == "p57" else None
+        slovnik = slovnik_kodu(hodnoty, vlastni)
+        popisky[nazev] = df[pcr].map(lambda h, s=slovnik: popisek_kodu(h, s))
+
+    # 2) přejmenování (df.rename) kódových a ostatních sloupců
+    prejmenovani = {pcr: nazev + "_kod" for pcr, nazev in kategorie.items()}
+    prejmenovani.update(jen_kod)
+    prejmenovani.update(ostatni)
+    df = df.rename(columns=prejmenovani)
+
+    # 3) popisky vložit hned za příslušný _kod sloupec
+    for pcr, nazev in kategorie.items():
+        df.insert(df.columns.get_loc(nazev + "_kod") + 1, nazev, popisky[nazev])
+
+    # 4) mapování názvů (v pořadí sloupců výsledné tabulky)
+    zpet = {nove: pcr for pcr, nove in prejmenovani.items()}
+    nazvy_popisku = {n: pcr for pcr, n in kategorie.items()}
+    for sl in df.columns:
+        if sl in zpet:
+            pcr = zpet[sl]
+            role = "klíč" if sl == "id_nehody" else ("kód" if sl.endswith("_kod") else "hodnota")
+            radky.append((tabulka, sl, pcr, role, vyznam(pcr)))
+        elif sl in nazvy_popisku:
+            pcr = nazvy_popisku[sl]
+            poznamka = POZNAMKY_POPISKU.get(pcr)
+            popis = f"popisek kódu {pcr} z číselníku ({vyznam(pcr)}); neznámý kód = 'mimo číselník (kód)'"
+            radky.append((tabulka, sl, pcr, "popisek", popis + (f"; {poznamka}" if poznamka else "")))
+        elif sl in odvozene:
+            zdroj, popis = odvozene[sl]
+            radky.append((tabulka, sl, zdroj, "odvozeno" if sl != "id_vozidla" else "klíč", popis))
+        elif sl in ("d", "e"):
+            radky.append((tabulka, sl, sl, "hodnota", vyznam(sl) + " (surová hodnota, převádí krok 05)"))
+        else:
+            raise AssertionError(f"sloupec {sl} nemá mapování")
+    assert not [c for c in df.columns if re.fullmatch(r"p\d+[a-z]?\*?\d*", c)], "zůstal sloupec s kódem PČR"
+    return df, radky
+
+
+def zapis_parquet(df: pd.DataFrame, cesta: Path, radky: list) -> None:
+    """Uloží parquet; ke každému sloupci přidá metadata 'description' a 'pcr_column' (původní kód PČR)."""
+    meta = {nazev: (kod, popis) for (_, nazev, kod, _, popis) in radky}
+    tabulka = pa.Table.from_pandas(df, preserve_index=False)
+    pole = []
+    for f in tabulka.schema:
+        kod, popis = meta[f.name]
+        pole.append(f.with_metadata({"description": f"{popis} (PČR: {kod})", "pcr_column": kod}))
+    pq.write_table(tabulka.cast(pa.schema(pole, metadata=tabulka.schema.metadata)), cesta)
+
+
+def zapis_sekci_mapovani(csv: Path, dokument: Path) -> None:
+    """Přepíše v dokumentaci sekci 'Mapování názvů sloupců' podle column_map.csv."""
+    mapa = pd.read_csv(csv, dtype=str, keep_default_na=False)
+    text = ["## Mapování názvů sloupců", "",
+            "Vygenerováno skripty `src/04_clean_pcr.py` a `src/05_coordinates.py` ze souboru "
+            "`data/interim/column_map.csv`. Názvy sloupců ve výstupech jsou čitelné (snake_case); kód PČR "
+            "zůstává jen v sloupcích `<název>_kod` a v metadatech parquetu (`pcr_column`, `description`). "
+            "Typy sloupců se zatím nemění (z PČR je všechno text).", ""]
+    for tabulka, cast in mapa.groupby("tabulka", sort=False):
+        text += [f"### Tabulka `{tabulka}`", "", "| Nový název | Kód PČR | Role | Popis |", "|---|---|---|---|"]
+        for r in cast.itertuples():
+            text.append(f"| `{r.novy_nazev}` | `{r.kod_pcr}` | {r.role} | {r.popis.replace('|', '/')} |")
+        text.append("")
+    puvodni = dokument.read_text(encoding="utf-8")
+    puvodni = re.sub(r"\n## Mapování názvů sloupců.*?(?=\n## |\Z)", "", puvodni, flags=re.S).rstrip()
+    dokument.write_text(puvodni + "\n\n" + "\n".join(text), encoding="utf-8")
 
 
 # ---------------------------------------------------------------- načtení
@@ -146,20 +246,12 @@ nehody = pd.read_parquet(INTERIM / "pcr_nehody.parquet")
 vozidla = pd.read_parquet(INTERIM / "pcr_vozidla.parquet")
 gps = pd.read_parquet(INTERIM / "pcr_gps.parquet")
 vstup = {"nehody": len(nehody), "vozidla": len(vozidla), "gps": len(gps)}
-
 ciselnik = nacti_ciselnik(CISELNIK)
-popisky = nacti_popisky(ciselnik, ["p15", "p27", "p44", "p52", "p57"])
 
 # ---------------------------------------------------------------- vozidla
 # p53 je ve stokorunách (číselník) -> × 100 = Kč; test proti p14 je v dokumentaci
 vozidla["skoda_vozidla_kc"] = pd.to_numeric(vozidla["p53"], errors="raise") * 100
 vozidla = vozidla.drop(columns=["p53", "p48b", "p55b", "p56"])
-
-pridej_popisek(vozidla, "p44", popisky["p44"])
-pridej_popisek(vozidla, "p52", popisky["p52"])
-# p57 kód 2: domněnka odvozená z dat (21 a 22 se v datech nevyskytují), viz dokumentace
-pridej_popisek(vozidla, "p57", popisky["p57"],
-               vlastni={"2": "unaven, usnul / náhlá fyzická indispozice (pravděpodobně sloučené kódy 21/22)"})
 
 # ---------------------------------------------------------------- nehody: čas
 # ověření dvou známých vzorů; jiný vzor = zastavit (rozhodnutí v dokumentaci platí jen pro ně)
@@ -198,27 +290,35 @@ rozdil = nehody["skoda_kc"] - nehody["skoda_vozidla_kc"]
 nehody["skoda_mimo_vozidla_kc"] = rozdil.where(rozdil >= 0)
 nehody["skoda_mimo_vozidla"] = (nehody["skoda_mimo_vozidla_kc"] > 0).astype("boolean")
 
-pridej_popisek(nehody, "p4a", P4A_KRAJ)
-pridej_popisek(nehody, "p15", popisky["p15"])
-pridej_popisek(nehody, "p27", popisky["p27"])
-
 # ---------------------------------------------------------------- gps
 gps = gps[["p1", "d", "e"]]  # h, i, j, k nejsou v číselníku
 
+# ---------------------------------------------------------------- přejmenování, popisky, mapování
+nehody, mapa_n = prejmenuj(nehody, "nehody", KATEGORIE_NEHODY, JEN_KOD_NEHODY, OSTATNI_NEHODY,
+                           ODVOZENE_NEHODY, ciselnik, kraje=P4A_KRAJ)
+vozidla, mapa_v = prejmenuj(vozidla, "vozidla", KATEGORIE_VOZIDLA, {}, OSTATNI_VOZIDLA,
+                            ODVOZENE_VOZIDLA, ciselnik)
+gps, mapa_g = prejmenuj(gps, "gps", {}, {}, OSTATNI_GPS, {}, ciselnik)
+
 # ---------------------------------------------------------------- uložení
-zapis_parquet(nehody, INTERIM / "pcr_nehody_clean.parquet", ciselnik)
-zapis_parquet(vozidla, INTERIM / "pcr_vozidla_clean.parquet", ciselnik,
-              navic={"skoda_vozidla_kc": "škoda na vozidle v Kč (p53 × 100; p53 je ve stokorunách)"})
-zapis_parquet(gps, INTERIM / "pcr_gps_clean.parquet", ciselnik)
+zapis_parquet(nehody, INTERIM / "pcr_nehody_clean.parquet", mapa_n)
+zapis_parquet(vozidla, INTERIM / "pcr_vozidla_clean.parquet", mapa_v)
+zapis_parquet(gps, INTERIM / "pcr_gps_clean.parquet", mapa_g)
+
+mapa = pd.DataFrame(mapa_n + mapa_v + mapa_g,
+                    columns=["tabulka", "novy_nazev", "kod_pcr", "role", "popis"])
+mapa.to_csv(MAPA_CSV, index=False, encoding="utf-8")
+zapis_sekci_mapovani(MAPA_CSV, DOKUMENTACE)
 
 # ---------------------------------------------------------------- kontrolní počty
 print("=== Kontrolní počty ===")
 for nazev, df in (("nehody", nehody), ("vozidla", vozidla), ("gps", gps)):
     print(f"{nazev:8} řádků na vstupu {vstup[nazev]:>7} -> na výstupu {len(df):>7} | sloupců {df.shape[1]}")
-print("duplicitní p1 v nehody:", nehody["p1"].duplicated().sum(),
-      "| duplicitní (p1, id_vozidla) ve vozidla:", vozidla.duplicated(["p1", "id_vozidla"]).sum())
-print("nehody bez vozidla:", len(set(nehody["p1"]) - set(vozidla["p1"])),
-      "| vozidla bez nehody:", len(set(vozidla["p1"]) - set(nehody["p1"])))
+print("duplicitní id_nehody v nehody:", nehody["id_nehody"].duplicated().sum(),
+      "| duplicitní (id_nehody, id_vozidla) ve vozidla:", vozidla.duplicated(["id_nehody", "id_vozidla"]).sum())
+print("nehody bez vozidla:", len(set(nehody["id_nehody"]) - set(vozidla["id_nehody"])),
+      "| vozidla bez nehody:", len(set(vozidla["id_nehody"]) - set(nehody["id_nehody"])),
+      "| gps bez nehody:", len(set(gps["id_nehody"]) - set(nehody["id_nehody"])))
 print("\ncas_kvalita:", nehody["cas_kvalita"].value_counts().to_dict())
 print("hodina NA:", nehody["hodina"].isna().sum())
 print(f"\nΣ skoda_kc = {nehody['skoda_kc'].sum():,} Kč (očekáváno 8 346 912 600 = 8 346,9 mil. Kč)")
@@ -228,16 +328,23 @@ print("nehod s p14 = 0 a škodou vozidel > 0:", int(nesoulad.sum()),
       "(skoda_kc NA)" if nesoulad.sum() > MAX_NESOULAD_P14 else "(ponecháno)")
 print("záporný rozdíl (skoda_mimo_vozidla_kc = NA):", int((rozdil < 0).sum()))
 print("skoda_mimo_vozidla:", {bool(k): int(v) for k, v in nehody["skoda_mimo_vozidla"].value_counts().items()})
-for df, sl in ((nehody, ["p15", "p27"]), (vozidla, ["p44", "p52", "p57"])):
-    for s in sl:
-        mimo = df[f"{s}_popis"].dropna().loc[lambda x: x.str.startswith("mimo číselník")]
-        print(f"{s}: mimo číselník {len(mimo)} řádků", mimo.value_counts().to_dict())
-print("p57 kód 2:", (vozidla["p57"] == "2").sum(), "řádků ->", vozidla.loc[vozidla["p57"] == "2", "p57_popis"].iat[0])
-print("p44 kód 18:", vozidla.loc[vozidla["p44"] == "18", "p44_popis"].iat[0])
 
-# kontrola metadat: každý sloupec v uložených parquetech má popis
+print("\nKódy mimo číselník (sloupec: počet řádků, kódy):")
+for tabulka, df, kategorie in (("nehody", nehody, KATEGORIE_NEHODY), ("vozidla", vozidla, KATEGORIE_VOZIDLA)):
+    for pcr, nazev in kategorie.items():
+        mimo = df[nazev].dropna().loc[lambda x: x.str.startswith("mimo číselník")]
+        if len(mimo):
+            print(f"  {tabulka}.{nazev} ({pcr}): {len(mimo)} řádků", mimo.value_counts().to_dict())
+print("p57 kód 2:", (vozidla["stav_ridice_kod"] == "2").sum(), "řádků ->",
+      vozidla.loc[vozidla["stav_ridice_kod"] == "2", "stav_ridice"].iat[0])
+print("p44 kód 18:", vozidla.loc[vozidla["druh_vozidla_kod"] == "18", "druh_vozidla"].iat[0])
+print("popisky bez hodnoty (NA) u kategoriálních sloupců, kde kód je vyplněn:",
+      {n: int((nehody[n + "_kod"].ne("") & nehody[n].isna()).sum()) for n in KATEGORIE_NEHODY.values()
+       if (nehody[n + "_kod"].ne("") & nehody[n].isna()).any()} or "žádné")
+
 print("\nPopisy sloupců v metadatech parquetu:")
 for nazev in ("nehody", "vozidla", "gps"):
     schema = pq.read_schema(INTERIM / f"pcr_{nazev}_clean.parquet")
     bez = [f.name for f in schema if not (f.metadata or {}).get(b"description")]
     print(f"{nazev:8} sloupců {len(schema)}, bez popisu {len(bez)}")
+print(f"column_map.csv: {len(mapa)} řádků; sekce 'Mapování názvů sloupců' zapsána do {DOKUMENTACE}")

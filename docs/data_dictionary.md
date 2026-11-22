@@ -272,7 +272,7 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
   | 19 | 2 365 | 50,19, 12,72 | Karlovarský | z polohy |
 
   (Počty a mediány jsou jen pro nehody s `gps_ok = True`; 4 nehody s nulovými souřadnicemi, všechny s kódem 07, v nich nejsou, celkem má kód 07 9 203 nehod.)
-- Sloupec `p4a_popis` obsahuje název kraje; popis sloupce v metadatech parquetu tuto domněnku uvádí.
+- Sloupec `kraj` (kód v `kraj_kod`, původně `p4a`) obsahuje název kraje; popis sloupce v metadatech parquetu tuto domněnku uvádí.
 - Ověření rozpětí (nehody s `gps_ok = True`, vzdálenost bodu od mediánu polohy jeho kódu `p4a`):
   - 37 z 85 514 nehod (0,04 %) leží dál než 100 km od mediánu svého kódu, 27 dál než 150 km;
     ostatních 99,96 % je blíž. Mediány vzdálenosti jsou 5 až 37 km, 95. percentil 12 až 69 km.
@@ -302,3 +302,133 @@ Rozhodnutí z konzultace nad daty. Stav: **implementováno** (provádí skript
 - Výstup: `data/interim/pcr_nehody_geo.parquet` (nehody + `sjtsk_vychod_m`, `sjtsk_sever_m`, `lat`, `lon`, `gps_ok`).
 - Kontrola: skript vypsal 5 náhodných nehod (seed 42) k ověření v mapě. Autor následně potvrdil názvy krajů
   ke kódům 01, 04, 07 a 15 (viz sekce o kraji), které s polohami bodů souhlasí.
+
+## Mapování názvů sloupců
+
+Vygenerováno skripty `src/04_clean_pcr.py` a `src/05_coordinates.py` ze souboru `data/interim/column_map.csv`. Názvy sloupců ve výstupech jsou čitelné (snake_case); kód PČR zůstává jen v sloupcích `<název>_kod` a v metadatech parquetu (`pcr_column`, `description`). Typy sloupců se zatím nemění (z PČR je všechno text).
+
+### Tabulka `nehody`
+
+| Nový název | Kód PČR | Role | Popis |
+|---|---|---|---|
+| `id_nehody` | `p1` | klíč | IDENTIFIKAČNÍ ČÍSLO |
+| `datum` | `p2a` | hodnota | den, měsíc, rok |
+| `kraj_kod` | `p4a` | kód | kraj |
+| `kraj` | `p4a` | popisek | popisek kódu p4a z číselníku (kraj); neznámý kód = 'mimo číselník (kód)'; přiřazení kódů ke krajům NENÍ v číselníku PČR (domněnka: kódy 01, 04, 07, 15 potvrdil autor, ostatní odvozeny z polohy nehod) |
+| `okres_kod` | `p4b` | kód | okres |
+| `utvar_kod` | `p4c` | kód | útvar |
+| `lokalita_kod` | `p5a` | kód | LOKALITA NEHODY |
+| `lokalita` | `p5a` | popisek | popisek kódu p5a z číselníku (LOKALITA NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `druh_nehody_kod` | `p6` | kód | DRUH NEHODY |
+| `druh_nehody` | `p6` | popisek | popisek kódu p6 z číselníku (DRUH NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `druh_srazky_kod` | `p7` | kód | DRUH SRÁŽKY JEDOUCÍCH VOZIDEL |
+| `druh_srazky` | `p7` | popisek | popisek kódu p7 z číselníku (DRUH SRÁŽKY JEDOUCÍCH VOZIDEL); neznámý kód = 'mimo číselník (kód)' |
+| `druh_prekazky_kod` | `p8` | kód | DRUH PEVNÉ PŘEKÁŽKY |
+| `druh_prekazky` | `p8` | popisek | popisek kódu p8 z číselníku (DRUH PEVNÉ PŘEKÁŽKY); neznámý kód = 'mimo číselník (kód)' |
+| `druh_zvere_kod` | `p8a` | kód | DRUH ZVĚŘE / ZVÍŘETE |
+| `druh_zvere` | `p8a` | popisek | popisek kódu p8a z číselníku (DRUH ZVĚŘE / ZVÍŘETE); neznámý kód = 'mimo číselník (kód)' |
+| `charakter_nehody_kod` | `p9` | kód | CHARAKTER NEHODY |
+| `charakter_nehody` | `p9` | popisek | popisek kódu p9 z číselníku (CHARAKTER NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `zavineni_kod` | `p10` | kód | ZAVINĚNÍ NEHODY |
+| `zavineni` | `p10` | popisek | popisek kódu p10 z číselníku (ZAVINĚNÍ NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `alkohol_vinik_kod` | `p11` | kód | ALKOHOL U VINÍKA NEHODY PŘÍTOMEN |
+| `alkohol_vinik` | `p11` | popisek | popisek kódu p11 z číselníku (ALKOHOL U VINÍKA NEHODY PŘÍTOMEN); neznámý kód = 'mimo číselník (kód)' |
+| `drogy_vinik_kod` | `p11a` | kód | DROGY U VINÍKA NEHODY |
+| `drogy_vinik` | `p11a` | popisek | popisek kódu p11a z číselníku (DROGY U VINÍKA NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `hlavni_pricina_kod` | `p12` | kód | HLAVNÍ PŘÍČINY NEHODY |
+| `hlavni_pricina` | `p12` | popisek | popisek kódu p12 z číselníku (HLAVNÍ PŘÍČINY NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `usmrceno` | `p13a` | hodnota | usmrceno osob |
+| `tezce_zraneno` | `p13b` | hodnota | těžce zraněno osob |
+| `lehce_zraneno` | `p13c` | hodnota | lehce zraněno osob |
+| `povrch_vozovky_kod` | `p15` | kód | DRUH POVRCHU VOZOVKY |
+| `povrch_vozovky` | `p15` | popisek | popisek kódu p15 z číselníku (DRUH POVRCHU VOZOVKY); neznámý kód = 'mimo číselník (kód)' |
+| `stav_povrchu_kod` | `p16` | kód | STAV POVRCHU VOZOVKY V DOBĚ NEHODY |
+| `stav_povrchu` | `p16` | popisek | popisek kódu p16 z číselníku (STAV POVRCHU VOZOVKY V DOBĚ NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `stav_komunikace_kod` | `p17` | kód | STAV KOMUNIKACE |
+| `stav_komunikace` | `p17` | popisek | popisek kódu p17 z číselníku (STAV KOMUNIKACE); neznámý kód = 'mimo číselník (kód)' |
+| `povetrnostni_podminky_kod` | `p18` | kód | POVĚTRNOSTNÍ PODMÍNKY V DOBĚ NEHODY |
+| `povetrnostni_podminky` | `p18` | popisek | popisek kódu p18 z číselníku (POVĚTRNOSTNÍ PODMÍNKY V DOBĚ NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `viditelnost_kod` | `p19` | kód | VIDITELNOST |
+| `viditelnost` | `p19` | popisek | popisek kódu p19 z číselníku (VIDITELNOST); neznámý kód = 'mimo číselník (kód)' |
+| `rozhledove_pomery_kod` | `p20` | kód | ROZHLEDOVÉ POMĚRY |
+| `rozhledove_pomery` | `p20` | popisek | popisek kódu p20 z číselníku (ROZHLEDOVÉ POMĚRY); neznámý kód = 'mimo číselník (kód)' |
+| `deleni_komunikace_kod` | `p21` | kód | DĚLENÍ KOMUNIKACE |
+| `deleni_komunikace` | `p21` | popisek | popisek kódu p21 z číselníku (DĚLENÍ KOMUNIKACE); neznámý kód = 'mimo číselník (kód)' |
+| `situovani_nehody_kod` | `p22` | kód | SITUOVÁNÍ NEHODY NA KOMUNIKACI |
+| `situovani_nehody` | `p22` | popisek | popisek kódu p22 z číselníku (SITUOVÁNÍ NEHODY NA KOMUNIKACI); neznámý kód = 'mimo číselník (kód)' |
+| `rizeni_provozu_kod` | `p23` | kód | ŘÍZENÍ PROVOZU V DOBĚ NEHODY |
+| `rizeni_provozu` | `p23` | popisek | popisek kódu p23 z číselníku (ŘÍZENÍ PROVOZU V DOBĚ NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `mistni_uprava_prednosti_kod` | `p24` | kód | MÍSTNÍ ÚPRAVA PŘEDNOSTI V JÍZDĚ |
+| `mistni_uprava_prednosti` | `p24` | popisek | popisek kódu p24 z číselníku (MÍSTNÍ ÚPRAVA PŘEDNOSTI V JÍZDĚ); neznámý kód = 'mimo číselník (kód)' |
+| `specificke_misto_kod` | `p27` | kód | SPECIFICKÁ MÍSTA A OBJEKTY V MÍSTĚ NEHODY |
+| `specificke_misto` | `p27` | popisek | popisek kódu p27 z číselníku (SPECIFICKÁ MÍSTA A OBJEKTY V MÍSTĚ NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `smerove_pomery_kod` | `p28` | kód | SMĚROVÉ POMĚRY |
+| `smerove_pomery` | `p28` | popisek | popisek kódu p28 z číselníku (SMĚROVÉ POMĚRY); neznámý kód = 'mimo číselník (kód)' |
+| `pocet_vozidel` | `p34` | hodnota | POČET ZÚČASTNĚNÝCH VOZIDEL |
+| `misto_nehody_kod` | `p35` | kód | MÍSTO DOPRAVNÍ NEHODY |
+| `misto_nehody` | `p35` | popisek | popisek kódu p35 z číselníku (MÍSTO DOPRAVNÍ NEHODY); neznámý kód = 'mimo číselník (kód)' |
+| `druh_komunikace_kod` | `p36` | kód | DRUH POZEMNÍ KOMUNIKACE |
+| `druh_komunikace` | `p36` | popisek | popisek kódu p36 z číselníku (DRUH POZEMNÍ KOMUNIKACE); neznámý kód = 'mimo číselník (kód)' |
+| `cislo_komunikace` | `p37` | hodnota | ČÍSLO POZEMNÍ KOMUNIKACE |
+| `druh_krizici_komunikace_kod` | `p39` | kód | DRUH KŘIŽUJÍCÍ KOMUNIKACE |
+| `druh_krizici_komunikace` | `p39` | popisek | popisek kódu p39 z číselníku (DRUH KŘIŽUJÍCÍ KOMUNIKACE); neznámý kód = 'mimo číselník (kód)' |
+| `hodina` | `p2b` | odvozeno | hodina nehody 0-23 z p2b; NA = čas neznámý (p2b = 2560) |
+| `cas_kvalita` | `p2b` | odvozeno | kvalita času z p2b: přesný / jen hodina (minuta 60 = neznámá) / neznámý (hodina 25) |
+| `skoda_kc` | `p14*100` | odvozeno | celková hmotná škoda v Kč (z p14*100, hodnota už je v Kč, součet = 8 346,9 mil. Kč) |
+| `skoda_vozidla_kc` | `p53` | odvozeno | součet škod na vozidlech nehody v Kč (součet p53 × 100; p53 je ve stokorunách) |
+| `skoda_mimo_vozidla_kc` | `p14*100, p53` | odvozeno | skoda_kc minus skoda_vozidla_kc v Kč; škoda mimo vozidla, obsah p14 nad rámec vozidel číselník neuvádí |
+| `skoda_mimo_vozidla` | `p14*100, p53` | odvozeno | škoda mimo vozidla; True = skoda_mimo_vozidla_kc > 0 |
+
+### Tabulka `vozidla`
+
+| Nový název | Kód PČR | Role | Popis |
+|---|---|---|---|
+| `id_nehody` | `p1` | klíč | IDENTIFIKAČNÍ ČÍSLO |
+| `id_vozidla` | `id_vozidla` | klíč | pořadové číslo vozidla v rámci nehody (v číselníku není, spolu s id_nehody tvoří klíč) |
+| `druh_vozidla_kod` | `p44` | kód | DRUH VOZIDLA |
+| `druh_vozidla` | `p44` | popisek | popisek kódu p44 z číselníku (DRUH VOZIDLA); neznámý kód = 'mimo číselník (kód)' |
+| `znacka_kod` | `p45a` | kód | VÝROBNÍ ZNAČKA MOTOROVÉHO VOZIDLA |
+| `znacka` | `p45a` | popisek | popisek kódu p45a z číselníku (VÝROBNÍ ZNAČKA MOTOROVÉHO VOZIDLA); neznámý kód = 'mimo číselník (kód)' |
+| `udaj_o_vozidle` | `p45b` | hodnota | ÚDAJE O VOZIDLE |
+| `pohon_kod` | `p45d` | kód | DRUH POHONU / PALIVA |
+| `pohon` | `p45d` | popisek | popisek kódu p45d z číselníku (DRUH POHONU / PALIVA); neznámý kód = 'mimo číselník (kód)' |
+| `pneumatiky_kod` | `p45f` | kód | DRUH PNEUMATIK NA VOZIDLE |
+| `pneumatiky` | `p45f` | popisek | popisek kódu p45f z číselníku (DRUH PNEUMATIK NA VOZIDLE); neznámý kód = 'mimo číselník (kód)' |
+| `rok_vyroby_dvojcisli` | `p47` | hodnota | ROK VÝROBY VOZIDLA |
+| `charakteristika_vozidla_kod` | `p48a` | kód | CHARAKTERISTIKA VOZIDLA |
+| `charakteristika_vozidla` | `p48a` | popisek | popisek kódu p48a z číselníku (CHARAKTERISTIKA VOZIDLA); neznámý kód = 'mimo číselník (kód)' |
+| `smyk_kod` | `p49` | kód | SMYK |
+| `smyk` | `p49` | popisek | popisek kódu p49 z číselníku (SMYK); neznámý kód = 'mimo číselník (kód)' |
+| `stav_po_nehode_kod` | `p50a` | kód | VOZIDLO PO NEHODĚ |
+| `stav_po_nehode` | `p50a` | popisek | popisek kódu p50a z číselníku (VOZIDLO PO NEHODĚ); neznámý kód = 'mimo číselník (kód)' |
+| `unik_hmot_kod` | `p50b` | kód | ÚNIK PROVOZNÍCH, PŘEPRAVOVANÝCH HMOT |
+| `unik_hmot` | `p50b` | popisek | popisek kódu p50b z číselníku (ÚNIK PROVOZNÍCH, PŘEPRAVOVANÝCH HMOT); neznámý kód = 'mimo číselník (kód)' |
+| `vyprosteni_kod` | `p51` | kód | ZPŮSOB VYPROŠTĚNÍ OSOB Z VOZIDLA |
+| `vyprosteni` | `p51` | popisek | popisek kódu p51 z číselníku (ZPŮSOB VYPROŠTĚNÍ OSOB Z VOZIDLA); neznámý kód = 'mimo číselník (kód)' |
+| `smer_jizdy_kod` | `p52` | kód | SMĚR JÍZDY NEBO POSTAVENÍ VOZIDLA |
+| `smer_jizdy` | `p52` | popisek | popisek kódu p52 z číselníku (SMĚR JÍZDY NEBO POSTAVENÍ VOZIDLA); neznámý kód = 'mimo číselník (kód)' |
+| `kategorie_ridice_kod` | `p55a` | kód | KATEGORIE ŘIDIČE |
+| `kategorie_ridice` | `p55a` | popisek | popisek kódu p55a z číselníku (KATEGORIE ŘIDIČE); neznámý kód = 'mimo číselník (kód)' |
+| `stav_ridice_kod` | `p57` | kód | STAV ŘIDIČE |
+| `stav_ridice` | `p57` | popisek | popisek kódu p57 z číselníku (STAV ŘIDIČE); neznámý kód = 'mimo číselník (kód)'; kód 2 = domněnka (pravděpodobně sloučené kódy 21/22) |
+| `ovlivneni_ridice_kod` | `p58` | kód | VNĚJŠÍ OVLIVNĚNÍ ŘIDIČE |
+| `ovlivneni_ridice` | `p58` | popisek | popisek kódu p58 z číselníku (VNĚJŠÍ OVLIVNĚNÍ ŘIDIČE); neznámý kód = 'mimo číselník (kód)' |
+| `skoda_vozidla_kc` | `p53` | odvozeno | škoda na vozidle v Kč (p53 × 100; p53 je ve stokorunách) |
+
+### Tabulka `gps`
+
+| Nový název | Kód PČR | Role | Popis |
+|---|---|---|---|
+| `id_nehody` | `p1` | klíč | IDENTIFIKAČNÍ ČÍSLO |
+| `d` | `d` | hodnota | souřadnice X (surová hodnota, převádí krok 05) |
+| `e` | `e` | hodnota | souřadnice Y (surová hodnota, převádí krok 05) |
+
+### Tabulka `nehody_geo`
+
+| Nový název | Kód PČR | Role | Popis |
+|---|---|---|---|
+| `sjtsk_vychod_m` | `e` | hodnota | souřadnice S-JTSK (EPSG:5514), osa východ (x) v metrech; číselník ji označuje jako 'souřadnice Y' (nové sloupce nad rámec tabulky nehody; ostatní sloupce viz tabulka nehody) |
+| `sjtsk_sever_m` | `d` | hodnota | souřadnice S-JTSK (EPSG:5514), osa sever (y) v metrech; číselník ji označuje jako 'souřadnice X' (nové sloupce nad rámec tabulky nehody; ostatní sloupce viz tabulka nehody) |
+| `lat` | `d, e` | odvozeno | zeměpisná šířka WGS84 (stupně); NA = gps_ok False (nové sloupce nad rámec tabulky nehody; ostatní sloupce viz tabulka nehody) |
+| `lon` | `d, e` | odvozeno | zeměpisná délka WGS84 (stupně); NA = gps_ok False (nové sloupce nad rámec tabulky nehody; ostatní sloupce viz tabulka nehody) |
+| `gps_ok` | `d, e` | odvozeno | True = souřadnice nenulové a v hrubém obdélníku ČR (lat 48,5-51,1; lon 12,0-18,9) (nové sloupce nad rámec tabulky nehody; ostatní sloupce viz tabulka nehody) |
