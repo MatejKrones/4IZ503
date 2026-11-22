@@ -1,0 +1,11 @@
+pandas>=2.2
+pyarrow
+openpyxl
+xlrd
+polars
+wetterdienst>=0.190
+geopandas
+pyproj
+cleverminer
+ydata-profiling
+jupyter
