@@ -1,11 +1,6 @@
 pandas>=2.2
+numpy
 pyarrow
 openpyxl
-xlrd
-polars
-wetterdienst>=0.190
-geopandas
+geopandas>=1.0
 pyproj
-cleverminer
-ydata-profiling
-jupyter

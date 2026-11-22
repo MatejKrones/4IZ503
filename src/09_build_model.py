@@ -55,9 +55,24 @@ def nacti(nazev: str):
 
 def prazdne_na_na(df: pd.DataFrame) -> pd.DataFrame:
     """Prázdný text z PČR -> NA (v modelu nechceme rozlišovat '' a NA)."""
-    for sloupec in df.select_dtypes("object").columns:
-        df[sloupec] = df[sloupec].replace("", pd.NA)
+    for sloupec in df.columns:
+        if pd.api.types.is_object_dtype(df[sloupec]) or pd.api.types.is_string_dtype(df[sloupec]):  # pandas 2 (object) i 3 (str)
+            df[sloupec] = df[sloupec].replace("", pd.NA)
     return df
+
+
+def typ_sloupce(s: pd.Series) -> str:
+    """Stručný název typu pro docs/data_model.md (nezávislý na verzi pandas: object / str se oba vypíšou jako text)."""
+    if pd.api.types.is_bool_dtype(s):
+        return "bool"
+    if pd.api.types.is_integer_dtype(s):
+        return "int"
+    if pd.api.types.is_float_dtype(s):
+        return "float"
+    if pd.api.types.is_datetime64_any_dtype(s):
+        return "datetime"
+    prvni = s.dropna().iloc[0] if s.notna().any() else None
+    return "date" if isinstance(prvni, date) else "text"
 
 
 def na_cislo(s: pd.Series) -> pd.Series:
@@ -197,9 +212,9 @@ SVATKY = {  # dny pracovního klidu v ČR 2025 (zákon č. 245/2000 Sb.; Velikon
 assert len(SVATKY) == 13 and date(ROK, 4, 18).weekday() == 4 and date(ROK, 4, 21).weekday() == 0, "kontrola velikonočních svátků"
 dny = pd.date_range(f"{ROK}-01-01", f"{ROK}-12-31", freq="D")
 dim_datum = pd.DataFrame({"datum": dny.date})
-dim_datum["den_v_tydnu_cislo"] = dny.weekday + 1
-dim_datum["den_v_tydnu"] = [DNY[i] for i in dny.weekday]
-dim_datum["vikend"] = dny.weekday >= 5
+dim_datum["den_v_tydnu_cislo"] = dny.day_of_week + 1
+dim_datum["den_v_tydnu"] = [DNY[i] for i in dny.day_of_week]
+dim_datum["vikend"] = dny.day_of_week >= 5
 dim_datum["mesic"] = dny.month
 dim_datum["mesic_nazev"] = [MESICE[m - 1] for m in dny.month]
 dim_datum["rocni_obdobi"] = np.select([dny.month.isin([3, 4, 5]), dny.month.isin([6, 7, 8]), dny.month.isin([9, 10, 11])],
@@ -338,7 +353,7 @@ radky += ["", "Fakta `fact_osoba` obsahují osoby ve vozidlech (147 686) i chodc
           "- `dim_datum`: `statni_svatek` = 13 dnů pracovního klidu v roce 2025 (zákon č. 245/2000 Sb., ručně sestaveno); roční období meteorologická.", ""]
 for nazev, (df, vyznam, pk, popisy) in tabulky.items():
     radky += [f"## `{nazev}`", "", f"{vyznam}. Řádků: {len(df)}.", "", "| Sloupec | Typ | Popis |", "|---|---|---|"]
-    radky += [f"| `{c}` | {df[c].dtype} | {popisy[c].replace('|', '/')} |" for c in df.columns]
+    radky += [f"| `{c}` | {typ_sloupce(df[c])} | {popisy[c].replace('|', '/')} |" for c in df.columns]
     radky.append("")
 DOKUMENT.write_text("\n".join(radky), encoding="utf-8")
 

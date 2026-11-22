@@ -48,8 +48,8 @@ pip install -r requirements.txt
 ```
 
 Skripty 00–10 používají `pandas`, `pyarrow`, `openpyxl`, `geopandas` (s `pyogrio`) a `pyproj`
-(vyzkoušeno s pandas 2.3.3, pyarrow 26, geopandas 1.2, pyproj 3.7). Ostatní balíčky
-v `requirements.txt` jsou pro další kroky.
+(vyzkoušeno s pandas 2.3.3, pyarrow 26, geopandas 1.2, pyproj 3.7). Balíčky pro další kroky
+(`cleverminer`, `ydata-profiling`, `jupyter`) jsou v `requirements.txt` zakomentované; odkomentuj je, až budou potřeba.
 
 > **macOS + Python z python.org:** při chybě `CERTIFICATE_VERIFY_FAILED` spusť jednou
 > `/Applications/Python 3.11/Install Certificates.command`.
