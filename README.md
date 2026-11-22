@@ -56,16 +56,6 @@ Všechny příkazy se spouští z kořene repozitáře.
 
 Další kroky (ETL, Power BI, data science) budou doplněny průběžně.
 
-## Stav projektu
-
-- [x] Fáze 1 – repozitář a získání dat
-- [ ] Fáze 2 – ETL a datové pumpy (spojení zdrojů, kontrola počtů záznamů)
-- [ ] Fáze 3 – datový model a dashboard v Power BI
-- [ ] Fáze 4 – příprava dat pro data science (kategorizace, profilování)
-- [ ] Fáze 5 – úlohy data science (4ft-Miner, CF-Miner, SD4ft-Miner, prediktivní model / kontingenční tabulky)
-- [ ] Fáze 6 – souhrn znalostí a doporučení
-- [ ] Fáze 7 – finální prezentace a odevzdání (do 18. 12. 2026)
-
 ## Poznámky ke gitu
 
 Do gitu se necommitují stažené denní soubory ČHMÚ (`data/raw/chmi/daily/`) a výstupy ETL
