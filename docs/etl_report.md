@@ -2,7 +2,7 @@
 
 Generuje `src/10_validation_report.py` z kontrolních souborů `data/interim/checks_<krok>.json`, které ukládají kroky 03–09 (viz `src/etl_checks.py`). Čísla se tedy neopisují ručně; v kódu reportu jsou jen oficiální čísla PČR. Postup zpracování je na diagramu v [`workflow.md`](workflow.md), popis tabulek v [`data_model.md`](data_model.md).
 
-**Souhrn: 33 z 33 kontrol v pořádku.**
+**Souhrn: 41 z 41 kontrol v pořádku.**
 
 | Oblast | Kontrola | Očekáváno | Skutečně | Stav |
 |---|---|---|---|---|
@@ -33,6 +33,14 @@ Generuje `src/10_validation_report.py` z kontrolních souborů `data/interim/che
 | Počasí | 06: stanice bez souřadnic | 0 | 0 | OK |
 | Počasí | 06: nesmyslné hodnoty (teplota mimo -40..45, záporné srážky/sníh/vítr) | 0 | 0 | OK |
 | Počasí | 07: nejdál použitá stanice do 30 km | True | True | OK |
+| Model | kategorizace denni_doba: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
+| Model | kategorizace teplota_kat: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
+| Model | kategorizace srazky_kat: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
+| Model | kategorizace snih_kat: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
+| Model | kategorizace snih_rano_kat: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
+| Model | kategorizace vek_nejstarsiho_vozidla_kat: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
+| Model | kategorizace pricina_skupina: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
+| Model | kategorizace pricina_podskupina: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
 | Oficiální čísla PČR | počet nehod | 85 518 | 85 518 | OK |
 | Oficiální čísla PČR | usmrcených | 421 | 421 | OK |
 | Oficiální čísla PČR | těžce zraněných | 1 647 | 1 647 | OK |

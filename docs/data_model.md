@@ -4,7 +4,7 @@ Generuje `src/09_build_model.py` do `data/processed/` (parquet a CSV v UTF-8). P
 
 | Tabulka | Význam | Řádků | Sloupců | Primární klíč | Cizí klíče |
 |---|---|---|---|---|---|
-| `fact_nehoda` | 1 řádek = 1 nehoda | 85518 | 104 | `id_nehody` | okres_kod -> dim_okres.okres_kod; datum -> dim_datum.datum; <prvek>_stanice -> dim_stanice.station_id (7 sloupců) |
+| `fact_nehoda` | 1 řádek = 1 nehoda | 85518 | 120 | `id_nehody` | okres_kod -> dim_okres.okres_kod; datum -> dim_datum.datum; <prvek>_stanice -> dim_stanice.station_id (7 sloupců) |
 | `fact_vozidlo` | 1 řádek = 1 vozidlo zúčastněné na nehodě | 142709 | 34 | `klic_vozidla` | id_nehody -> fact_nehoda.id_nehody |
 | `fact_osoba` | 1 řádek = 1 osoba (řidič, spolujezdec nebo chodec) | 150857 | 32 | `id_osoby` | id_nehody -> fact_nehoda.id_nehody; klic_vozidla -> fact_vozidlo.klic_vozidla (NA u chodců) |
 | `dim_datum` | 1 řádek = 1 den roku 2025 | 365 | 9 | `datum` | – |
@@ -26,6 +26,122 @@ Fakta `fact_osoba` obsahují osoby ve vozidlech (147 686) i chodce (3 171). `okr
 - `id_osoby` je umělý klíč (osoby nemají v datech PČR ID); je stabilní jen při stejném pořadí vstupních řádků.
 - `nasledek_kategorie`: nejhorší následek podle `usmrceno`, `tezce_zraneno`, `lehce_zraneno`; `tezky_nasledek` = usmrceno + těžce zraněno > 0.
 - `dim_datum`: `statni_svatek` = 13 dnů pracovního klidu v roce 2025 (zákon č. 245/2000 Sb., ručně sestaveno); roční období meteorologická.
+
+## Kategorizované sloupce
+
+`fact_nehoda` obsahuje kategorizované sloupce pro Power BI a data science. Ke každému patří sloupec `<název>_poradi` (int; 1, 2, ...; „neznámá“ je vždy poslední), podle kterého ho Power BI seřadí jinak než abecedně (v Power BI: *Řadit podle sloupce*). Hranice jsou volené expertně, aby daly srozumitelné a dostatečně velké skupiny; nejsou optimalizované na cíl modelu. Tabulky níže ukazují počet nehod a podíl nehod s těžkým následkem v každé kategorii jen pro informaci (popisná statistika, ne důkaz volby hranic).
+
+**Zjištění: kategorie „neznámá“ / „neznámý“ nechybí náhodně.** Podíl nehod s těžkým následkem v celých datech je 2,1 %, ale v kategoriích s chybějící hodnotou se výrazně liší:
+
+- `denni_doba`: neznámá u 13 433 nehod, těžký následek 0,2 %
+- `teplota_kat`: neznámá u 4 nehod, těžký následek 25,0 %
+- `srazky_kat`: neznámá u 37 nehod, těžký následek 2,7 %
+- `snih_kat`: neznámá u 269 nehod, těžký následek 1,1 %
+- `snih_rano_kat`: neznámá u 37 nehod, těžký následek 2,7 %
+- `vek_nejstarsiho_vozidla_kat`: neznámý u 5 995 nehod, těžký následek 3,6 %
+
+Kategorie jsme ponechali beze změny (nic nemažeme ani neimputujeme); při modelování je třeba s tím počítat (např. ponechat „neznámá“ jako samostatnou úroveň).
+
+### `denni_doba` (ze sloupce `hodina`)
+
+Hranice sledují dopravní špičky a světelné podmínky: noc (0–5 h) je doba s nízkým provozem a tmou, ráno (6–8 h) ranní špička a svítání, dopoledne (9–11 h) klidnější provoz, odpoledne (12–15 h) začátek odpolední špičky, podvečer (16–19 h) hlavní odpolední špička a soumrak (v zimě tma), večer (20–23 h) tma a ubývající provoz. Hranice jsou volené expertně (nejsou odvozeny z dat); hodina je lokální čas nehody. Pozor: kategorie „neznámá“ nechybí náhodně, podíl těžkých následků je v ní výrazně jiný než v ostatních kategoriích.
+
+| Pořadí (`denni_doba_poradi`) | Kategorie | Hranice | Nehod | Podíl nehod | Těžký následek |
+|---|---|---|---|---|---|
+| 1 | noc | 0–5 h | 5 378 | 6,3 % | 2,8 % |
+| 2 | ráno | 6–8 h | 10 385 | 12,1 % | 2,1 % |
+| 3 | dopoledne | 9–11 h | 13 154 | 15,4 % | 2,1 % |
+| 4 | odpoledne | 12–15 h | 19 825 | 23,2 % | 2,5 % |
+| 5 | podvečer | 16–19 h | 16 476 | 19,3 % | 3,1 % |
+| 6 | večer | 20–23 h | 6 867 | 8,0 % | 2,3 % |
+| 7 | neznámá | hodina je NA (čas nehody neznámý, `p2b` = 2560) | 13 433 | 15,7 % | 0,2 % |
+
+### `teplota_kat` (ze sloupce `teplota_prum`)
+
+0 °C je hranice mrazu (náledí, námraza); pásmo 0–5 °C je chladno bez mrazu, kde se místní náledí může tvořit i při kladné průměrné teplotě; 5–15 °C je mírné počasí, 15–25 °C teplé počasí a nad 25 °C horké dny. Je to denní průměr z nejbližší stanice (`teplota_prum`), takže ranní mráz při kladném průměru zachytí jen `teplota_min`.
+
+| Pořadí (`teplota_kat_poradi`) | Kategorie | Hranice | Nehod | Podíl nehod | Těžký následek |
+|---|---|---|---|---|---|
+| 1 | mráz (< 0 °C) | t < 0 | 9 602 | 11,2 % | 1,7 % |
+| 2 | 0–5 °C | 0 ≤ t < 5 | 15 759 | 18,4 % | 1,5 % |
+| 3 | 5–15 °C | 5 ≤ t < 15 | 32 802 | 38,4 % | 2,1 % |
+| 4 | 15–25 °C | 15 ≤ t ≤ 25 | 26 457 | 30,9 % | 2,7 % |
+| 5 | > 25 °C | t > 25 | 894 | 1,0 % | 2,5 % |
+| 6 | neznámá | chybí hodnota počasí (nehody s `gps_ok` = False) | 4 | 0,0 % | 25,0 % |
+
+### `srazky_kat` (ze sloupce `srazky_mm`)
+
+Hranice 1 mm odpovídá běžnému prahu „srážkového dne“ (do 1 mm jen stopové až slabé srážky), 10 mm za den jsou už výrazné srážky. „Bez srážek“ je hodnota 0, kterou mají i řádky se zdrojovým příznakem `T` (jeho význam zdroj neuvádí). Jde o denní úhrn (před 8:00 hodnota předchozího dne), neříká tedy, kdy během dne pršelo.
+
+| Pořadí (`srazky_kat_poradi`) | Kategorie | Hranice | Nehod | Podíl nehod | Těžký následek |
+|---|---|---|---|---|---|
+| 1 | bez srážek | 0 mm | 49 799 | 58,2 % | 2,3 % |
+| 2 | slabé (do 1 mm) | (0; 1] mm | 13 968 | 16,3 % | 2,1 % |
+| 3 | střední (1–10 mm) | (1; 10] mm | 18 045 | 21,1 % | 1,9 % |
+| 4 | silné (nad 10 mm) | > 10 mm | 3 669 | 4,3 % | 1,8 % |
+| 5 | neznámá | chybí hodnota počasí (4 nehody bez GPS a nehody z okraje roku) | 37 | 0,0 % | 2,7 % |
+
+### `snih_kat` (ze sloupce `snih_cm`)
+
+Rozhoduje jen přítomnost sněhové pokrývky na stanici (jakákoli výška > 0 cm); jemnější členění by vedlo k velmi malým skupinám. `snih_kat` vychází ze `snih_cm` (ranní měření dne D+1, po nehodě), vhodný pro popisnou analýzu.
+
+| Pořadí (`snih_kat_poradi`) | Kategorie | Hranice | Nehod | Podíl nehod | Těžký následek |
+|---|---|---|---|---|---|
+| 1 | bez sněhu | 0 cm | 79 750 | 93,3 % | 2,2 % |
+| 2 | sníh > 0 cm | > 0 cm | 5 499 | 6,4 % | 1,3 % |
+| 3 | neznámá | chybí hodnota počasí (nehody bez GPS, 31. 12.) | 269 | 0,3 % | 1,1 % |
+
+### `snih_rano_kat` (ze sloupce `snih_rano_cm`)
+
+Stejná pravidla jako `snih_kat`, ale ze `snih_rano_cm` (poslední ranní měření před nehodou, bez informace z budoucnosti), vhodný pro predikci.
+
+| Pořadí (`snih_rano_kat_poradi`) | Kategorie | Hranice | Nehod | Podíl nehod | Těžký následek |
+|---|---|---|---|---|---|
+| 1 | bez sněhu | 0 cm | 80 128 | 93,7 % | 2,2 % |
+| 2 | sníh > 0 cm | > 0 cm | 5 353 | 6,3 % | 1,5 % |
+| 3 | neznámá | chybí hodnota počasí (nehody bez GPS) | 37 | 0,0 % | 2,7 % |
+
+### `vek_nejstarsiho_vozidla_kat` (ze sloupce `max_vek_vozidla`)
+
+Pětiletá pásma stáří vozidla; poslední pásmo (nad 20 let) zachycuje nejstarší vozidla. Stáří je rok 2025 − rok výroby nejstaršího vozidla nehody (`max_vek_vozidla`), ne stáří konkrétního vozidla. Pozor: kategorie „neznámý“ nechybí náhodně (podíl těžkých následků je v ní vyšší než průměr).
+
+| Pořadí (`vek_nejstarsiho_vozidla_kat_poradi`) | Kategorie | Hranice | Nehod | Podíl nehod | Těžký následek |
+|---|---|---|---|---|---|
+| 1 | 0–5 let | 0–5 let | 15 454 | 18,1 % | 1,6 % |
+| 2 | 6–10 let | 6–10 let | 16 258 | 19,0 % | 1,6 % |
+| 3 | 11–15 let | 11–15 let | 14 398 | 16,8 % | 2,0 % |
+| 4 | 16–20 let | 16–20 let | 18 267 | 21,4 % | 2,2 % |
+| 5 | > 20 let | > 20 let | 15 146 | 17,7 % | 2,8 % |
+| 6 | neznámý | žádné vozidlo nehody nemá známý rok výroby | 5 995 | 7,0 % | 3,6 % |
+
+### `pricina_skupina` (ze sloupce `hlavni_pricina_kod`)
+
+Skupiny přebírají členění číselníku PČR (položka `p12`), který příčiny dělí do pěti rozsahů kódů (2xx rychlost, 3xx předjíždění, 4xx přednost, 5xx způsob jízdy, 6xx technická závada); kód 100 („nezaviněná řidičem“) je samostatná skupina. Nepoužili jsme skupinu „jiné“, protože by rozbila oficiální členění (kódy „jiný druh …“ jsou v číselníku vždy uvnitř své skupiny). Skupina „nesprávný způsob jízdy“ je dominantní (zhruba dvě třetiny nehod), proto ji dále dělí `pricina_podskupina`.
+
+| Pořadí (`pricina_skupina_poradi`) | Kategorie | Hranice | Nehod | Podíl nehod | Těžký následek |
+|---|---|---|---|---|---|
+| 1 | nezaviněná řidičem | 100 | 4 505 | 5,3 % | 2,4 % |
+| 2 | nepřiměřená rychlost jízdy | 201–209 | 11 969 | 14,0 % | 3,8 % |
+| 3 | nesprávné předjíždění | 301–311 | 1 220 | 1,4 % | 5,3 % |
+| 4 | nedání přednosti v jízdě | 401–414 | 10 844 | 12,7 % | 4,7 % |
+| 5 | nesprávný způsob jízdy | 501–516 | 56 687 | 66,3 % | 1,2 % |
+| 6 | technická závada vozidla | 601–615 | 293 | 0,3 % | 0,3 % |
+
+### `pricina_podskupina` (ze sloupce `hlavni_pricina_kod`)
+
+Stejné jako `pricina_skupina`, jen skupina „nesprávný způsob jízdy“ (501–516) je rozdělena na tři nejčastější příčiny (508 řidič se plně nevěnoval řízení, 511 nezvládnutí řízení, 504 nesprávné otáčení nebo couvání) a zbytek. Pravidla se berou v pořadí, proto kódy 508, 511 a 504 zachytí dřívější pravidla a „jiný“ dostane zbylé kódy 501–516.
+
+| Pořadí (`pricina_podskupina_poradi`) | Kategorie | Hranice | Nehod | Podíl nehod | Těžký následek |
+|---|---|---|---|---|---|
+| 1 | nezaviněná řidičem | 100 | 4 505 | 5,3 % | 2,4 % |
+| 2 | nepřiměřená rychlost jízdy | 201–209 | 11 969 | 14,0 % | 3,8 % |
+| 3 | nesprávné předjíždění | 301–311 | 1 220 | 1,4 % | 5,3 % |
+| 4 | nedání přednosti v jízdě | 401–414 | 10 844 | 12,7 % | 4,7 % |
+| 5 | nevěnování se řízení | 508 | 18 300 | 21,4 % | 1,3 % |
+| 6 | nezvládnutí řízení | 511 | 6 307 | 7,4 % | 1,7 % |
+| 7 | otáčení, couvání | 504 | 9 444 | 11,0 % | 0,4 % |
+| 8 | jiný nesprávný způsob jízdy | 501–516 kromě 504, 508, 511 | 22 636 | 26,5 % | 1,3 % |
+| 9 | technická závada vozidla | 601–615 | 293 | 0,3 % | 0,3 % |
 
 ## `fact_nehoda`
 
@@ -135,6 +251,22 @@ Fakta `fact_osoba` obsahují osoby ve vozidlech (147 686) i chodce (3 171). `okr
 | `max_vek_vozidla` | int | nejvyšší stáří vozidla v nehodě v letech (2025 - rok výroby); NA, pokud žádné vozidlo nemá rok výroby |
 | `nejmladsi_ridic_jezdec_vek` | int | nejnižší platný věk osoby s rolí řidič/jezdec (PČR p59a = 1, tj. řidič jakéhokoli vozidla včetně jízdního kola, motocyklu a povozu); zahrnuje cyklisty a děti, nejde tedy o věk držitele řidičského oprávnění; NA, pokud věk neznámý |
 | `alkohol_vinik` | text | alkohol u viníka: ano (p11 = 1, 3, 6-9), ne (2), odmítl zkoušku (4), nezjištěno (0 nezjišťováno) |
+| `denni_doba` | text | denní doba z hodiny: noc 0-5, ráno 6-8, dopoledne 9-11, odpoledne 12-15, podvečer 16-19, večer 20-23, neznámá |
+| `denni_doba_poradi` | int | pořadí kategorií sloupce denni_doba (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
+| `teplota_kat` | text | kategorie denní průměrné teploty (teplota_prum): mráz < 0, 0-5, 5-15, 15-25, > 25 °C, neznámá |
+| `teplota_kat_poradi` | int | pořadí kategorií sloupce teplota_kat (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
+| `srazky_kat` | text | kategorie denního úhrnu srážek (srazky_mm): bez srážek, slabé (do 1 mm), střední (1-10 mm), silné (nad 10 mm), neznámá |
+| `srazky_kat_poradi` | int | pořadí kategorií sloupce srazky_kat (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
+| `snih_kat` | text | sněhová pokrývka ze snih_cm (ranní měření dne D+1): bez sněhu / sníh > 0 cm / neznámá (pro popisnou analýzu) |
+| `snih_kat_poradi` | int | pořadí kategorií sloupce snih_kat (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
+| `snih_rano_kat` | text | sněhová pokrývka ze snih_rano_cm (měření před nehodou): bez sněhu / sníh > 0 cm / neznámá (pro predikci) |
+| `snih_rano_kat_poradi` | int | pořadí kategorií sloupce snih_rano_kat (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
+| `vek_nejstarsiho_vozidla_kat` | text | kategorie stáří nejstaršího vozidla nehody (max_vek_vozidla): 0-5, 6-10, 11-15, 16-20, > 20 let, neznámý |
+| `vek_nejstarsiho_vozidla_kat_poradi` | int | pořadí kategorií sloupce vek_nejstarsiho_vozidla_kat (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
+| `pricina_skupina` | text | skupina hlavní příčiny nehody podle rozsahů kódů p12 v číselníku: nezaviněná řidičem (100), rychlost (2xx), předjíždění (3xx), přednost (4xx), způsob jízdy (5xx), technická závada (6xx) |
+| `pricina_skupina_poradi` | int | pořadí kategorií sloupce pricina_skupina (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
+| `pricina_podskupina` | text | jako pricina_skupina, ale nesprávný způsob jízdy rozdělen na: nevěnování se řízení (508), nezvládnutí řízení (511), otáčení a couvání (504), jiný (zbytek 501-516) |
+| `pricina_podskupina_poradi` | int | pořadí kategorií sloupce pricina_podskupina (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
 | `tezky_nasledek` | bool | cílová proměnná: usmrceno + tezce_zraneno > 0 |
 | `nasledek_kategorie` | text | nejhorší následek nehody: usmrcení / těžké zranění / lehké zranění / jen hmotná škoda |
 

@@ -25,7 +25,9 @@ Pravidla odvozených sloupců (zapsána i do docs/data_model.md):
   ucast_chodce: nehoda má záznam v tabulce chodců,
 - nejmladsi_ridic_jezdec_vek: nejnižší platný věk osoby s rolí řidič/jezdec (p59a = 1; zahrnuje i cyklisty a děti),
 - pocet_osob: všechny osoby ve fact_osoba u nehody (ve vozidlech i chodci), pocet_chodcu: jen chodci,
-- nasledek_kategorie: nejhorší následek nehody podle usmrceno, tezce_zraneno, lehce_zraneno.
+- nasledek_kategorie: nejhorší následek nehody podle usmrceno, tezce_zraneno, lehce_zraneno,
+- kategorizované sloupce ve fact_nehoda (denni_doba, teplota_kat, srazky_kat, snih_kat, snih_rano_kat, vek_nejstarsiho_vozidla_kat, pricina_skupina, pricina_podskupina)
+  mají vždy i <název>_poradi (int), podle kterého je Power BI seřadí; hranice jsou v KATEGORIZACE a v docs/data_model.md.
 
 Spuštění z kořene repozitáře:  python src/09_build_model.py
 """
@@ -177,7 +179,87 @@ fact_nehoda["nasledek_kategorie"] = np.select(
     [fact_nehoda["usmrceno"] > 0, fact_nehoda["tezce_zraneno"] > 0, fact_nehoda["lehce_zraneno"] > 0],
     ["usmrcení", "těžké zranění", "lehké zranění"], default="jen hmotná škoda")
 
-# pořadí sloupců: identifikace a čas, území, atributy nehody, následky, škoda, počasí, poloha, agregace, cíl
+# kategorizované sloupce (Power BI, data science). Každá kategorie má pořadí <název>_poradi (1, 2, ...; "neznámá" je poslední),
+# aby je Power BI uměl řadit jinak než abecedně. Pravidlo se bere v pořadí, první splněné vyhrává; chybějící hodnota = "neznámá".
+hod = fact_nehoda["hodina"].astype("float64")
+tep = fact_nehoda["teplota_prum"].astype("float64")
+sra = fact_nehoda["srazky_mm"].astype("float64")
+sce = fact_nehoda["snih_cm"].astype("float64")
+sce_rano = fact_nehoda["snih_rano_cm"].astype("float64")
+stari = fact_nehoda["max_vek_vozidla"].astype("float64")
+pric = pd.to_numeric(fact_nehoda["hlavni_pricina_kod"], errors="coerce")  # kód příčiny p12 jako číslo (100, 201, ..., 615)
+KATEGORIZACE = [  # název, zdroj, (popisek, hranice, podmínka), popisek a vysvětlení chybějící hodnoty, zdůvodnění hranic
+    dict(nazev="denni_doba", zdroj="hodina",
+         pravidla=[("noc", "0–5 h", hod <= 5), ("ráno", "6–8 h", hod <= 8), ("dopoledne", "9–11 h", hod <= 11),
+                   ("odpoledne", "12–15 h", hod <= 15), ("podvečer", "16–19 h", hod <= 19), ("večer", "20–23 h", hod <= 23)],
+         neznama=("neznámá", "hodina je NA (čas nehody neznámý, `p2b` = 2560)"),
+         zduvodneni="Hranice sledují dopravní špičky a světelné podmínky: noc (0–5 h) je doba s nízkým provozem a tmou, "
+                    "ráno (6–8 h) ranní špička a svítání, dopoledne (9–11 h) klidnější provoz, odpoledne (12–15 h) začátek odpolední "
+                    "špičky, podvečer (16–19 h) hlavní odpolední špička a soumrak (v zimě tma), večer (20–23 h) tma a ubývající provoz. "
+                    "Hranice jsou volené expertně (nejsou odvozeny z dat); hodina je lokální čas nehody. "
+                    "Pozor: kategorie „neznámá“ nechybí náhodně, podíl těžkých následků je v ní výrazně jiný než v ostatních kategoriích."),
+    dict(nazev="teplota_kat", zdroj="teplota_prum",
+         pravidla=[("mráz (< 0 °C)", "t < 0", tep < 0), ("0–5 °C", "0 ≤ t < 5", tep < 5), ("5–15 °C", "5 ≤ t < 15", tep < 15),
+                   ("15–25 °C", "15 ≤ t ≤ 25", tep <= 25), ("> 25 °C", "t > 25", tep > 25)],
+         neznama=("neznámá", "chybí hodnota počasí (nehody s `gps_ok` = False)"),
+         zduvodneni="0 °C je hranice mrazu (náledí, námraza); pásmo 0–5 °C je chladno bez mrazu, kde se místní náledí může tvořit "
+                    "i při kladné průměrné teplotě; 5–15 °C je mírné počasí, 15–25 °C teplé počasí a nad 25 °C horké dny. "
+                    "Je to denní průměr z nejbližší stanice (`teplota_prum`), takže ranní mráz při kladném průměru zachytí jen `teplota_min`."),
+    dict(nazev="srazky_kat", zdroj="srazky_mm",
+         pravidla=[("bez srážek", "0 mm", sra == 0), ("slabé (do 1 mm)", "(0; 1] mm", sra <= 1),
+                   ("střední (1–10 mm)", "(1; 10] mm", sra <= 10), ("silné (nad 10 mm)", "> 10 mm", sra > 10)],
+         neznama=("neznámá", "chybí hodnota počasí (4 nehody bez GPS a nehody z okraje roku)"),
+         zduvodneni="Hranice 1 mm odpovídá běžnému prahu „srážkového dne“ (do 1 mm jen stopové až slabé srážky), 10 mm za den jsou už "
+                    "výrazné srážky. „Bez srážek“ je hodnota 0, kterou mají i řádky se zdrojovým příznakem `T` (jeho význam zdroj neuvádí). "
+                    "Jde o denní úhrn (před 8:00 hodnota předchozího dne), neříká tedy, kdy během dne pršelo."),
+    dict(nazev="snih_kat", zdroj="snih_cm",
+         pravidla=[("bez sněhu", "0 cm", sce == 0), ("sníh > 0 cm", "> 0 cm", sce > 0)],
+         neznama=("neznámá", "chybí hodnota počasí (nehody bez GPS, 31. 12.)"),
+         zduvodneni="Rozhoduje jen přítomnost sněhové pokrývky na stanici (jakákoli výška > 0 cm); jemnější členění by vedlo k velmi "
+                    "malým skupinám. `snih_kat` vychází ze `snih_cm` (ranní měření dne D+1, po nehodě), vhodný pro popisnou analýzu."),
+    dict(nazev="snih_rano_kat", zdroj="snih_rano_cm",
+         pravidla=[("bez sněhu", "0 cm", sce_rano == 0), ("sníh > 0 cm", "> 0 cm", sce_rano > 0)],
+         neznama=("neznámá", "chybí hodnota počasí (nehody bez GPS)"),
+         zduvodneni="Stejná pravidla jako `snih_kat`, ale ze `snih_rano_cm` (poslední ranní měření před nehodou, bez informace z "
+                    "budoucnosti), vhodný pro predikci."),
+    dict(nazev="vek_nejstarsiho_vozidla_kat", zdroj="max_vek_vozidla",
+         pravidla=[("0–5 let", "0–5 let", stari <= 5), ("6–10 let", "6–10 let", stari <= 10), ("11–15 let", "11–15 let", stari <= 15),
+                   ("16–20 let", "16–20 let", stari <= 20), ("> 20 let", "> 20 let", stari > 20)],
+         neznama=("neznámý", "žádné vozidlo nehody nemá známý rok výroby"),
+         zduvodneni="Pětiletá pásma stáří vozidla; poslední pásmo (nad 20 let) zachycuje nejstarší vozidla. Stáří je rok 2025 − rok výroby "
+                    "nejstaršího vozidla nehody (`max_vek_vozidla`), ne stáří konkrétního vozidla. "
+                    "Pozor: kategorie „neznámý“ nechybí náhodně (podíl těžkých následků je v ní vyšší než průměr)."),
+    dict(nazev="pricina_skupina", zdroj="hlavni_pricina_kod",
+         pravidla=[("nezaviněná řidičem", "100", pric == 100), ("nepřiměřená rychlost jízdy", "201–209", pric.between(201, 209)),
+                   ("nesprávné předjíždění", "301–311", pric.between(301, 311)), ("nedání přednosti v jízdě", "401–414", pric.between(401, 414)),
+                   ("nesprávný způsob jízdy", "501–516", pric.between(501, 516)), ("technická závada vozidla", "601–615", pric.between(601, 615))],
+         neznama=("neznámá", "kód příčiny mimo číselník (v datech 2025 se nevyskytuje)"),
+         zduvodneni="Skupiny přebírají členění číselníku PČR (položka `p12`), který příčiny dělí do pěti rozsahů kódů (2xx rychlost, 3xx předjíždění, "
+                    "4xx přednost, 5xx způsob jízdy, 6xx technická závada); kód 100 („nezaviněná řidičem“) je samostatná skupina. "
+                    "Nepoužili jsme skupinu „jiné“, protože by rozbila oficiální členění (kódy „jiný druh …“ jsou v číselníku vždy uvnitř své skupiny). "
+                    "Skupina „nesprávný způsob jízdy“ je dominantní (zhruba dvě třetiny nehod), proto ji dále dělí `pricina_podskupina`."),
+    dict(nazev="pricina_podskupina", zdroj="hlavni_pricina_kod",
+         pravidla=[("nezaviněná řidičem", "100", pric == 100), ("nepřiměřená rychlost jízdy", "201–209", pric.between(201, 209)),
+                   ("nesprávné předjíždění", "301–311", pric.between(301, 311)), ("nedání přednosti v jízdě", "401–414", pric.between(401, 414)),
+                   ("nevěnování se řízení", "508", pric == 508), ("nezvládnutí řízení", "511", pric == 511),
+                   ("otáčení, couvání", "504", pric == 504),
+                   ("jiný nesprávný způsob jízdy", "501–516 kromě 504, 508, 511", pric.between(501, 516)),
+                   ("technická závada vozidla", "601–615", pric.between(601, 615))],
+         neznama=("neznámá", "kód příčiny mimo číselník (v datech 2025 se nevyskytuje)"),
+         zduvodneni="Stejné jako `pricina_skupina`, jen skupina „nesprávný způsob jízdy“ (501–516) je rozdělena na tři nejčastější příčiny "
+                    "(508 řidič se plně nevěnoval řízení, 511 nezvládnutí řízení, 504 nesprávné otáčení nebo couvání) a zbytek. "
+                    "Pravidla se berou v pořadí, proto kódy 508, 511 a 504 zachytí dřívější pravidla a „jiný“ dostane zbylé kódy 501–516."),
+]
+for k in KATEGORIZACE:
+    popisky = [r[0] for r in k["pravidla"]]
+    kat = np.select([r[2].to_numpy() for r in k["pravidla"]], popisky, default=k["neznama"][0])
+    poradi_kat = {popis: i + 1 for i, popis in enumerate(popisky + [k["neznama"][0]])}
+    fact_nehoda[k["nazev"]] = kat
+    fact_nehoda[k["nazev"] + "_poradi"] = pd.Series(kat).map(poradi_kat).to_numpy(dtype="int64")
+    assert fact_nehoda[k["nazev"]].notna().all() and len(fact_nehoda) == fact_nehoda[k["nazev"]].shape[0]
+KAT_SLOUPCE = [c for k in KATEGORIZACE for c in (k["nazev"], k["nazev"] + "_poradi")]
+
+# pořadí sloupců: identifikace a čas, území, atributy nehody, následky, škoda, počasí, poloha, agregace, kategorie, cíl
 kod_sloupce = [c for c in fact_nehoda.columns if c.endswith("_kod")
                and c not in ("kraj_pcr_kod", "okres_pcr_kod", "utvar_pcr_kod", "okres_kod")]
 kategorie = []
@@ -191,8 +273,8 @@ poradi = (["id_nehody", "datum", "hodina", "cas_kvalita", "okres_kod", "okres_zp
           + ["cislo_komunikace", "usmrceno", "tezce_zraneno", "lehce_zraneno", "skoda_kc", "skoda_vozidla_kc",
              "skoda_mimo_vozidla_kc", "skoda_mimo_vozidla"] + pocasi_sloupce + ["lat", "lon", "gps_ok"]
           + ["pocet_vozidel", "pocet_osob", "pocet_chodcu", "ucast_motocyklu", "ucast_chodce", "ucast_cyklisty",
-             "ucast_nakladniho", "max_vek_vozidla", "nejmladsi_ridic_jezdec_vek", "alkohol_vinik",
-             "tezky_nasledek", "nasledek_kategorie"])
+             "ucast_nakladniho", "max_vek_vozidla", "nejmladsi_ridic_jezdec_vek", "alkohol_vinik"]
+          + KAT_SLOUPCE + ["tezky_nasledek", "nasledek_kategorie"])
 zbyva = sorted(set(fact_nehoda.columns) - set(poradi))
 fact_nehoda = fact_nehoda[poradi]
 print("sloupce z pcr_nehody_geo, které model nepřebírá:", zbyva)  # sjtsk_* (souřadnice jsou v lat, lon)
@@ -259,6 +341,16 @@ p_nehody.update({
     "ucast_cyklisty": "účast jízdního kola (druh vozidla p44 = 13)", "ucast_nakladniho": "účast nákladního vozidla (p44 = 5, 6, 7)",
     "max_vek_vozidla": f"nejvyšší stáří vozidla v nehodě v letech ({ROK} - rok výroby); NA, pokud žádné vozidlo nemá rok výroby",
     "nejmladsi_ridic_jezdec_vek": "nejnižší platný věk osoby s rolí řidič/jezdec (PČR p59a = 1, tj. řidič jakéhokoli vozidla včetně jízdního kola, motocyklu a povozu); zahrnuje cyklisty a děti, nejde tedy o věk držitele řidičského oprávnění; NA, pokud věk neznámý",
+    "denni_doba": "denní doba z hodiny: noc 0-5, ráno 6-8, dopoledne 9-11, odpoledne 12-15, podvečer 16-19, večer 20-23, neznámá",
+    "teplota_kat": "kategorie denní průměrné teploty (teplota_prum): mráz < 0, 0-5, 5-15, 15-25, > 25 °C, neznámá",
+    "srazky_kat": "kategorie denního úhrnu srážek (srazky_mm): bez srážek, slabé (do 1 mm), střední (1-10 mm), silné (nad 10 mm), neznámá",
+    "snih_kat": "sněhová pokrývka ze snih_cm (ranní měření dne D+1): bez sněhu / sníh > 0 cm / neznámá (pro popisnou analýzu)",
+    "snih_rano_kat": "sněhová pokrývka ze snih_rano_cm (měření před nehodou): bez sněhu / sníh > 0 cm / neznámá (pro predikci)",
+    "vek_nejstarsiho_vozidla_kat": "kategorie stáří nejstaršího vozidla nehody (max_vek_vozidla): 0-5, 6-10, 11-15, 16-20, > 20 let, neznámý",
+    "pricina_skupina": "skupina hlavní příčiny nehody podle rozsahů kódů p12 v číselníku: nezaviněná řidičem (100), rychlost (2xx), předjíždění (3xx), přednost (4xx), způsob jízdy (5xx), technická závada (6xx)",
+    "pricina_podskupina": "jako pricina_skupina, ale nesprávný způsob jízdy rozdělen na: nevěnování se řízení (508), nezvládnutí řízení (511), otáčení a couvání (504), jiný (zbytek 501-516)",
+    **{k["nazev"] + "_poradi": f"pořadí kategorií sloupce {k['nazev']} (1, 2, ...; neznámá je poslední) pro řazení v Power BI"
+       for k in KATEGORIZACE},
     "tezky_nasledek": "cílová proměnná: usmrceno + tezce_zraneno > 0",
     "nasledek_kategorie": "nejhorší následek nehody: usmrcení / těžké zranění / lehké zranění / jen hmotná škoda"})
 p_datum = {"datum": "datum (primární klíč)", "den_v_tydnu_cislo": "den v týdnu, 1 = pondělí ... 7 = neděle", "den_v_tydnu": "název dne v týdnu",
@@ -351,6 +443,36 @@ radky += ["", "Fakta `fact_osoba` obsahují osoby ve vozidlech (147 686) i chodc
           "- `id_osoby` je umělý klíč (osoby nemají v datech PČR ID); je stabilní jen při stejném pořadí vstupních řádků.",
           "- `nasledek_kategorie`: nejhorší následek podle `usmrceno`, `tezce_zraneno`, `lehce_zraneno`; `tezky_nasledek` = usmrceno + těžce zraněno > 0.",
           "- `dim_datum`: `statni_svatek` = 13 dnů pracovního klidu v roce 2025 (zákon č. 245/2000 Sb., ručně sestaveno); roční období meteorologická.", ""]
+def procento(x):
+    return f"{x:.1f} %".replace(".", ",")
+
+
+radky += ["## Kategorizované sloupce", "",
+          "`fact_nehoda` obsahuje kategorizované sloupce pro Power BI a data science. Ke každému patří sloupec `<název>_poradi` (int; "
+          "1, 2, ...; „neznámá“ je vždy poslední), podle kterého ho Power BI seřadí jinak než abecedně (v Power BI: *Řadit podle sloupce*). "
+          "Hranice jsou volené expertně, aby daly srozumitelné a dostatečně velké skupiny; nejsou optimalizované na cíl modelu. "
+          "Tabulky níže ukazují počet nehod a podíl nehod s těžkým následkem v každé kategorii jen pro informaci (popisná statistika, ne důkaz volby hranic).", ""]
+prumer_tezkych = fact_nehoda["tezky_nasledek"].mean()
+radky += ["**Zjištění: kategorie „neznámá“ / „neznámý“ nechybí náhodně.** Podíl nehod s těžkým následkem v celých datech je "
+          f"{procento(100 * prumer_tezkych)}, ale v kategoriích s chybějící hodnotou se výrazně liší:", ""]
+for k in KATEGORIZACE:
+    n_neznama = fact_nehoda[fact_nehoda[k["nazev"]] == k["neznama"][0]]
+    if len(n_neznama):
+        pocet_neznama = format(len(n_neznama), ",").replace(",", " ")
+        radky.append(f"- `{k['nazev']}`: {k['neznama'][0]} u {pocet_neznama} nehod, těžký následek {procento(100 * n_neznama['tezky_nasledek'].mean())}")
+radky += ["", "Kategorie jsme ponechali beze změny (nic nemažeme ani neimputujeme); při modelování je třeba s tím počítat "
+          "(např. ponechat „neznámá“ jako samostatnou úroveň).", ""]
+for k in KATEGORIZACE:
+    popis_hranic = {r[0]: r[1] for r in k["pravidla"]}
+    popis_hranic[k["neznama"][0]] = k["neznama"][1]
+    g = fact_nehoda.groupby([k["nazev"] + "_poradi", k["nazev"]]).agg(n=("tezky_nasledek", "size"), tezke=("tezky_nasledek", "sum"))
+    radky += [f"### `{k['nazev']}` (ze sloupce `{k['zdroj']}`)", "", k["zduvodneni"], "",
+              f"| Pořadí (`{k['nazev']}_poradi`) | Kategorie | Hranice | Nehod | Podíl nehod | Těžký následek |", "|---|---|---|---|---|---|"]
+    for (por, kat), r in g.iterrows():
+        pocet = format(int(r["n"]), ",").replace(",", " ")
+        radky.append(f"| {por} | {kat} | {popis_hranic[kat]} | {pocet} | "
+                     f"{procento(100 * r['n'] / len(fact_nehoda))} | {procento(100 * r['tezke'] / r['n'])} |")
+    radky.append("")
 for nazev, (df, vyznam, pk, popisy) in tabulky.items():
     radky += [f"## `{nazev}`", "", f"{vyznam}. Řádků: {len(df)}.", "", "| Sloupec | Typ | Popis |", "|---|---|---|"]
     radky += [f"| `{c}` | {typ_sloupce(df[c])} | {popisy[c].replace('|', '/')} |" for c in df.columns]
@@ -380,6 +502,8 @@ uloz_kontroly("09_build_model", {
     "tezky_nasledek": fact_nehoda["tezky_nasledek"].value_counts().to_dict(),
     "nasledek_kategorie": fact_nehoda["nasledek_kategorie"].value_counts().to_dict(),
     "alkohol_vinik": fact_nehoda["alkohol_vinik"].value_counts().to_dict(),
+    "kategorizace": {k["nazev"]: fact_nehoda.groupby(k["nazev"] + "_poradi")[k["nazev"]].agg(["first", "size"]).set_index("first")["size"].to_dict()
+                     for k in KATEGORIZACE},
     "role_osoby": fact_osoba["role_osoby"].value_counts().to_dict(),
     "na": {"max_vek_vozidla": int(fact_nehoda["max_vek_vozidla"].isna().sum()),
            "nejmladsi_ridic_jezdec_vek": int(fact_nehoda["nejmladsi_ridic_jezdec_vek"].isna().sum()),

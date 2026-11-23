@@ -92,6 +92,8 @@ over("Počasí", "06: stanice bez souřadnic", 0, c06["stanic_bez_souradnic"])
 over("Počasí", "06: nesmyslné hodnoty (teplota mimo -40..45, záporné srážky/sníh/vítr)", 0, sum(c06["nesmyslne_hodnoty"].values()))
 over("Počasí", f"07: nejdál použitá stanice do {MAX_VZDALENOST_KM} km", True,
      all(p["max_km"] <= MAX_VZDALENOST_KM for p in c07j["promenne"]))
+for nazev, kategorie in c09["kategorizace"].items():  # kategorizované sloupce: každá nehoda je v právě jedné kategorii
+    over("Model", f"kategorizace {nazev}: součet kategorií = počet nehod", OFICIALNI["nehod"], sum(kategorie.values()))
 # oficiální čísla PČR
 over("Oficiální čísla PČR", "počet nehod", OFICIALNI["nehod"], c09["soucty"]["řádků fact_nehoda"]["skutecne"])
 over("Oficiální čísla PČR", "usmrcených", OFICIALNI["usmrceno"], c09["usmrceno"])
