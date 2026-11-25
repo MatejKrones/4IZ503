@@ -26,7 +26,7 @@ Pravidla odvozených sloupců (zapsána i do docs/data_model.md):
 - nejmladsi_ridic_jezdec_vek: nejnižší platný věk osoby s rolí řidič/jezdec (p59a = 1; zahrnuje i cyklisty a děti),
 - pocet_osob: všechny osoby ve fact_osoba u nehody (ve vozidlech i chodci), pocet_chodcu: jen chodci,
 - nasledek_kategorie: nejhorší následek nehody podle usmrceno, tezce_zraneno, lehce_zraneno,
-- kategorizované sloupce ve fact_nehoda (denni_doba, teplota_kat, srazky_kat, snih_kat, snih_rano_kat, vek_nejstarsiho_vozidla_kat, pricina_skupina, pricina_podskupina)
+- kategorizované sloupce ve fact_nehoda (denni_doba, teplota_kat, srazky_kat, snih_kat, snih_rano_kat, vek_nejstarsiho_vozidla_kat, pricina_skupina, pricina_podskupina, viditelnost_kratce)
   mají vždy i <název>_poradi (int), podle kterého je Power BI seřadí; hranice jsou v KATEGORIZACE a v docs/data_model.md.
 
 Spuštění z kořene repozitáře:  python src/09_build_model.py
@@ -187,6 +187,7 @@ sra = fact_nehoda["srazky_mm"].astype("float64")
 sce = fact_nehoda["snih_cm"].astype("float64")
 sce_rano = fact_nehoda["snih_rano_cm"].astype("float64")
 stari = fact_nehoda["max_vek_vozidla"].astype("float64")
+vid = pd.to_numeric(fact_nehoda["viditelnost_kod"], errors="coerce")  # kód viditelnosti p19 (1-7)
 pric = pd.to_numeric(fact_nehoda["hlavni_pricina_kod"], errors="coerce")  # kód příčiny p12 jako číslo (100, 201, ..., 615)
 KATEGORIZACE = [  # název, zdroj, (popisek, hranice, podmínka), popisek a vysvětlení chybějící hodnoty, zdůvodnění hranic
     dict(nazev="denni_doba", zdroj="hodina",
@@ -249,6 +250,15 @@ KATEGORIZACE = [  # název, zdroj, (popisek, hranice, podmínka), popisek a vysv
          zduvodneni="Stejné jako `pricina_skupina`, jen skupina „nesprávný způsob jízdy“ (501–516) je rozdělena na tři nejčastější příčiny "
                     "(508 řidič se plně nevěnoval řízení, 511 nezvládnutí řízení, 504 nesprávné otáčení nebo couvání) a zbytek. "
                     "Pravidla se berou v pořadí, proto kódy 508, 511 a 504 zachytí dřívější pravidla a „jiný“ dostane zbylé kódy 501–516."),
+    dict(nazev="viditelnost_kratce", zdroj="viditelnost_kod",
+         pravidla=[("den, nezhoršená", "kód 1", vid == 1), ("den, soumrak/svítání", "kód 2", vid == 2),
+                   ("den, zhoršená počasím", "kód 3", vid == 3), ("noc s osvětlením", "kód 4", vid == 4),
+                   ("noc s osvětlením, zhoršená", "kód 5", vid == 5), ("noc bez osvětlení", "kód 6", vid == 6),
+                   ("noc bez osvětlení, zhoršená", "kód 7", vid == 7)],
+         neznama=("neznámá", "kód viditelnosti mimo číselník (v datech 2025 se nevyskytuje)"),
+         zduvodneni="Zkrácené popisky sedmi kódů `p19` (max. 30 znaků) pro osy grafů v Power BI; význam kódů se nemění. "
+                    "„Zhoršená“ znamená zhoršenou viditelnost vlivem povětrných podmínek (mlha, déšť, sněžení), u kódu 2 jde o svítání a soumrak. "
+                    "Pořadí `viditelnost_kratce_poradi` odpovídá kódu `p19` (1–7)."),
 ]
 for k in KATEGORIZACE:
     popisky = [r[0] for r in k["pravidla"]]
@@ -349,6 +359,7 @@ p_nehody.update({
     "vek_nejstarsiho_vozidla_kat": "kategorie stáří nejstaršího vozidla nehody (max_vek_vozidla): 0-5, 6-10, 11-15, 16-20, > 20 let, neznámý",
     "pricina_skupina": "skupina hlavní příčiny nehody podle rozsahů kódů p12 v číselníku: nezaviněná řidičem (100), rychlost (2xx), předjíždění (3xx), přednost (4xx), způsob jízdy (5xx), technická závada (6xx)",
     "pricina_podskupina": "jako pricina_skupina, ale nesprávný způsob jízdy rozdělen na: nevěnování se řízení (508), nezvládnutí řízení (511), otáčení a couvání (504), jiný (zbytek 501-516)",
+    "viditelnost_kratce": "zkrácený popisek viditelnosti (viditelnost_kod, p19), max. 30 znaků: den / noc s osvětlením / noc bez osvětlení, nezhoršená nebo zhoršená",
     **{k["nazev"] + "_poradi": f"pořadí kategorií sloupce {k['nazev']} (1, 2, ...; neznámá je poslední) pro řazení v Power BI"
        for k in KATEGORIZACE},
     "tezky_nasledek": "cílová proměnná: usmrceno + tezce_zraneno > 0",

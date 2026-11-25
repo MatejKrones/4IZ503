@@ -2,7 +2,7 @@
 
 Generuje `src/10_validation_report.py` z kontrolních souborů `data/interim/checks_<krok>.json`, které ukládají kroky 03–09 (viz `src/etl_checks.py`). Čísla se tedy neopisují ručně; v kódu reportu jsou jen oficiální čísla PČR. Postup zpracování je na diagramu v [`workflow.md`](workflow.md), popis tabulek v [`data_model.md`](data_model.md).
 
-**Souhrn: 41 z 41 kontrol v pořádku.**
+**Souhrn: 42 z 42 kontrol v pořádku.**
 
 | Oblast | Kontrola | Očekáváno | Skutečně | Stav |
 |---|---|---|---|---|
@@ -41,6 +41,7 @@ Generuje `src/10_validation_report.py` z kontrolních souborů `data/interim/che
 | Model | kategorizace vek_nejstarsiho_vozidla_kat: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
 | Model | kategorizace pricina_skupina: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
 | Model | kategorizace pricina_podskupina: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
+| Model | kategorizace viditelnost_kratce: součet kategorií = počet nehod | 85 518 | 85 518 | OK |
 | Oficiální čísla PČR | počet nehod | 85 518 | 85 518 | OK |
 | Oficiální čísla PČR | usmrcených | 421 | 421 | OK |
 | Oficiální čísla PČR | těžce zraněných | 1 647 | 1 647 | OK |

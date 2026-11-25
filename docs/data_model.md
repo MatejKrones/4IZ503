@@ -4,7 +4,7 @@ Generuje `src/09_build_model.py` do `data/processed/` (parquet a CSV v UTF-8). P
 
 | Tabulka | Význam | Řádků | Sloupců | Primární klíč | Cizí klíče |
 |---|---|---|---|---|---|
-| `fact_nehoda` | 1 řádek = 1 nehoda | 85518 | 120 | `id_nehody` | okres_kod -> dim_okres.okres_kod; datum -> dim_datum.datum; <prvek>_stanice -> dim_stanice.station_id (7 sloupců) |
+| `fact_nehoda` | 1 řádek = 1 nehoda | 85518 | 122 | `id_nehody` | okres_kod -> dim_okres.okres_kod; datum -> dim_datum.datum; <prvek>_stanice -> dim_stanice.station_id (7 sloupců) |
 | `fact_vozidlo` | 1 řádek = 1 vozidlo zúčastněné na nehodě | 142709 | 34 | `klic_vozidla` | id_nehody -> fact_nehoda.id_nehody |
 | `fact_osoba` | 1 řádek = 1 osoba (řidič, spolujezdec nebo chodec) | 150857 | 32 | `id_osoby` | id_nehody -> fact_nehoda.id_nehody; klic_vozidla -> fact_vozidlo.klic_vozidla (NA u chodců) |
 | `dim_datum` | 1 řádek = 1 den roku 2025 | 365 | 9 | `datum` | – |
@@ -143,6 +143,20 @@ Stejné jako `pricina_skupina`, jen skupina „nesprávný způsob jízdy“ (50
 | 8 | jiný nesprávný způsob jízdy | 501–516 kromě 504, 508, 511 | 22 636 | 26,5 % | 1,3 % |
 | 9 | technická závada vozidla | 601–615 | 293 | 0,3 % | 0,3 % |
 
+### `viditelnost_kratce` (ze sloupce `viditelnost_kod`)
+
+Zkrácené popisky sedmi kódů `p19` (max. 30 znaků) pro osy grafů v Power BI; význam kódů se nemění. „Zhoršená“ znamená zhoršenou viditelnost vlivem povětrných podmínek (mlha, déšť, sněžení), u kódu 2 jde o svítání a soumrak. Pořadí `viditelnost_kratce_poradi` odpovídá kódu `p19` (1–7).
+
+| Pořadí (`viditelnost_kratce_poradi`) | Kategorie | Hranice | Nehod | Podíl nehod | Těžký následek |
+|---|---|---|---|---|---|
+| 1 | den, nezhoršená | kód 1 | 56 916 | 66,6 % | 2,2 % |
+| 2 | den, soumrak/svítání | kód 2 | 4 044 | 4,7 % | 2,4 % |
+| 3 | den, zhoršená počasím | kód 3 | 5 402 | 6,3 % | 2,2 % |
+| 4 | noc s osvětlením | kód 4 | 9 950 | 11,6 % | 1,4 % |
+| 5 | noc s osvětlením, zhoršená | kód 5 | 1 807 | 2,1 % | 2,4 % |
+| 6 | noc bez osvětlení | kód 6 | 5 813 | 6,8 % | 2,8 % |
+| 7 | noc bez osvětlení, zhoršená | kód 7 | 1 586 | 1,9 % | 2,1 % |
+
 ## `fact_nehoda`
 
 1 řádek = 1 nehoda. Řádků: 85518.
@@ -267,6 +281,8 @@ Stejné jako `pricina_skupina`, jen skupina „nesprávný způsob jízdy“ (50
 | `pricina_skupina_poradi` | int | pořadí kategorií sloupce pricina_skupina (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
 | `pricina_podskupina` | text | jako pricina_skupina, ale nesprávný způsob jízdy rozdělen na: nevěnování se řízení (508), nezvládnutí řízení (511), otáčení a couvání (504), jiný (zbytek 501-516) |
 | `pricina_podskupina_poradi` | int | pořadí kategorií sloupce pricina_podskupina (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
+| `viditelnost_kratce` | text | zkrácený popisek viditelnosti (viditelnost_kod, p19), max. 30 znaků: den / noc s osvětlením / noc bez osvětlení, nezhoršená nebo zhoršená |
+| `viditelnost_kratce_poradi` | int | pořadí kategorií sloupce viditelnost_kratce (1, 2, ...; neznámá je poslední) pro řazení v Power BI |
 | `tezky_nasledek` | bool | cílová proměnná: usmrceno + tezce_zraneno > 0 |
 | `nasledek_kategorie` | text | nejhorší následek nehody: usmrcení / těžké zranění / lehké zranění / jen hmotná škoda |
 
