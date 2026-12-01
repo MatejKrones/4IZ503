@@ -1,7 +1,7 @@
 # Workflow – tok dat pipeline
 
 Diagram toku dat od zdrojů přes skripty `src/01–10` a mezivýstupy (`data/interim`) do datového modelu (`data/processed`)
-pro Power BI a data science. Všechny kroky 03–10 spouští `python src/run_etl.py` (viz [README](../README.md)).
+pro Power BI a data science. Všechny kroky 03–11 spouští `python src/run_etl.py` (viz [README](../README.md)).
 Kroky 01 (stažení ČHMÚ) a 02 (průzkum a datový slovník) jsou volitelné.
 
 ```mermaid
@@ -108,6 +108,7 @@ flowchart LR
 | 08 | `08_join_territory.py` | prostorové spojení bodů s polygony okresů, ověření podle PČR, obyvatelé okresů (ČSÚ) | geo + `data/raw/geo/okresy` + ČSÚ | `nehody_uzemi`, `okresy_ciselnik`, `map_okres_pcr.csv` |
 | 09 | `09_build_model.py` | hvězdicové schéma, agregace z vozidel a osob, cílové proměnné, `dim_datum` se svátky | všechny mezivýstupy | `data/processed/*.parquet`, `*.csv`, `data_model.md` |
 | 10 | `10_validation_report.py` | sestavení reportu z `checks_*.json`, porovnání s oficiálními čísly PČR | `checks_*.json` | `docs/etl_report.md` |
+| 11 | `11_ds_matrix.py` | výběr kategoriálních atributů, slučování řídkých kategorií, ordered Categorical | `fact_nehoda`, `dim_datum`, `dim_okres` | `data/processed/ds_matrix.*`, `docs/ds_profile.md` |
 
 Kroky `07_test_weather_timing.py` a `07_join_weather.py` mají stejné číslo; test se spouští první (spojení čte jeho výsledek).
 Každý krok 03–09 ukládá kontrolní čísla do `data/interim/checks_<skript>.json` (pomocný modul `etl_checks.py`).

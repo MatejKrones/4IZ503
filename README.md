@@ -92,7 +92,7 @@ nepoužívá. Stránka se stažením: <https://services.cuzk.cz/shp/stat/epsg-55
 Všechny příkazy se spouští z kořene repozitáře. Po ručním stažení dat (PČR, ČSÚ) stačí **jeden příkaz**:
 
 ```bash
-python src/run_etl.py              # kroky 03–10 (asi 20 s), při chybě skončí
+python src/run_etl.py              # kroky 03–11 (asi 20 s), při chybě skončí
 python src/run_etl.py --download   # nejdřív krok 01 (stažení ČHMÚ)
 python src/run_etl.py --quiet      # výstup kroků jen při chybě
 ```
@@ -116,6 +116,11 @@ vzniknou stejná data a stejná kontrolní čísla). Diagram toku dat je v [`doc
 | 08 | `python src/08_join_territory.py` | přiřazení nehod k okresu (polygony z `data/raw/geo/okresy/`), počet obyvatel okresu (ČSÚ), kontrola počtů podle krajů | `nehody_uzemi.parquet`, `okresy_ciselnik.parquet`, `map_okres_pcr.csv` |
 | 09 | `python src/09_build_model.py` | datový model (hvězdicové schéma) pro Power BI a data science | `data/processed/*.parquet` a `*.csv`, `docs/data_model.md` |
 | 10 | `python src/10_validation_report.py` | validační report pipeline z kontrolních čísel kroků (počty záznamů, úspěšnost spojení, oficiální čísla PČR) | `docs/etl_report.md` |
+| 11 | `python src/11_ds_matrix.py` | datová matice pro CleverMiner (jen kategoriální sloupce, pořadové jako ordered Categorical) a její profil | `data/processed/ds_matrix.parquet` a `.csv`, `docs/ds_profile.md` |
+| 12 | `python src/12_4ft_cont_table.py` | úloha 1: 4ft-Miner, kombinace okolností s aspoň dvojnásobným podílem těžkých následků; úloha 2: kontingenční tabulka k ověření pravidla o rychlosti (mimo `run_etl.py`) | výpis v terminálu |
+| 13 | `python src/13_4ft_vulnerable.py` | úloha 3: 4ft-Miner pro nehody s motocyklem, chodcem a cyklistou (mimo `run_etl.py`) | výpis v terminálu |
+| 14 | `python src/14_cf_miner.py` | úloha 4: CF-Miner, kde se mění rozložení následků nehod (mimo `run_etl.py`) | výpis v terminálu |
+| 15 | `python src/15_sd4ft.py` | úloha 5: SD4ft-Miner, za jakých okolností Praha bezpečnější není (mimo `run_etl.py`) | výpis v terminálu |
 
 Kroky `07_test_weather_timing.py` a `07_join_weather.py` mají stejné číslo; test se pouští první. Každý krok 03–09 ukládá svá kontrolní
 čísla do `data/interim/checks_<skript>.json` (`src/etl_checks.py`), ze kterých krok 10 sestaví report; krok 10 skončí chybou, pokud

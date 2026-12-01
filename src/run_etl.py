@@ -1,7 +1,7 @@
-"""Spuštění celé ETL pipeline: kroky 03-10 v pořadí, při chybě skončí.
+"""Spuštění celé ETL pipeline: kroky 03-11 v pořadí, při chybě skončí.
 
 Použití z kořene repozitáře:
-    python src/run_etl.py                # kroky 03-10
+    python src/run_etl.py                # kroky 03-11
     python src/run_etl.py --download     # nejdřív krok 01 (stažení ČHMÚ)
     python src/run_etl.py --quiet        # výstup kroků se vypíše jen při chybě
 
@@ -29,6 +29,7 @@ KROKY = [  # (číslo, skript, co dělá)
     ("08", "08_join_territory.py", "okresy a obyvatelé"),
     ("09", "09_build_model.py", "datový model"),
     ("10", "10_validation_report.py", "validační report"),
+    ("11", "11_ds_matrix.py", "datová matice pro CleverMiner a její profil"),
 ]
 KROK_STAZENI = ("01", "01_download_chmi.py", "stažení dat ČHMÚ")
 VYSTUP = Path("data/processed")
