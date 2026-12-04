@@ -17,13 +17,15 @@ Nastavení úlohy:
 - aad >= 1.2: podíl těžkých následků je aspoň o 120 % vyšší než průměr (lift = 1 + aad >= 2,2; průměr je 2,1 %);
   conf se nepoužívá, při průměru 2,1 % by nic neříkal.
 
-Úloha 2 (na konci skriptu): kontingenční tabulka ověřuje hypotézu o rychlosti: podíl těžkých následků u nepřiměřené rychlosti podle lokality a stavu povrchu.
+Úloha 2 (na konci skriptu): kontingenční tabulka a χ² test (scipy.stats.chi2_contingency) ověřují hypotézu o rychlosti:
+podíl těžkých následků u nepřiměřené rychlosti podle skupiny povrchu (sucho / mokro / sníh a náledí) zvlášť mimo obec a v obci.
 
 Spuštění z kořene repozitáře:  python src/12_4ft_cont_table.py
 """
 from pathlib import Path
 
 import pandas as pd
+from scipy.stats import chi2_contingency
 from cleverminer import cleverminer
 
 ATRIBUTY = ["lokalita", "druh_komunikace", "smerove_pomery", "viditelnost_kratce", "stav_povrchu",
@@ -45,10 +47,31 @@ clm = cleverminer(
 clm.print_summary()
 clm.print_rulelist()
 
-# Úloha 2 – kontingenční tabulka: ověření pravidla z úlohy 1
-sub = df[df["pricina_podskupina"] == "nepřiměřená rychlost jízdy"]
-print("\nNepřiměřená rychlost: podíl těžkých následků podle lokality a stavu povrchu")
-tab = pd.crosstab([sub["lokalita"], sub["stav_povrchu"]], sub["tezky_nasledek"])
-tab["nehod"] = tab.sum(axis=1)
-tab["podil_tezkych"] = (tab["ano"] / tab["nehod"]).round(3)
-print(tab)
+# Úloha 2 – kontingenční tabulka a χ² test: ověření pravidla z úlohy 1
+# Povrchy slučujeme do tří skupin (jemné dělení má buňky s 0-4 těžkými nehodami, kde χ² nelze použít);
+# kategorie "jiný stav povrchu" a "jiné" se vynechávají.
+def skupina_povrchu(povrch):
+    if povrch.startswith("povrch suchý"):
+        return "sucho"
+    if povrch.startswith("povrch mokrý"):
+        return "mokro"
+    if povrch.startswith(("na vozovce je náledí", "souvislá sněhová vrstva")):
+        return "sníh/náledí"
+    return None
+
+
+sub = df[df["pricina_podskupina"] == "nepřiměřená rychlost jízdy"].copy()
+sub["povrch_skupina"] = sub["stav_povrchu"].map(skupina_povrchu)
+sub = sub.dropna(subset=["povrch_skupina"])
+print(f"\nNepřiměřená rychlost, povrch ve třech skupinách: {len(sub)} nehod (vynechán jiný/jiné povrch)")
+
+for lokalita in ["mimo obec", "v obci"]:
+    s_lok = sub[sub["lokalita"] == lokalita]
+    tab = pd.crosstab(s_lok["povrch_skupina"], s_lok["tezky_nasledek"]).loc[["sucho", "mokro", "sníh/náledí"]]
+    tab["nehod"] = tab.sum(axis=1)
+    tab["podil_tezkych_%"] = (100 * tab["ano"] / tab["nehod"]).round(1)
+    chi2, p, df_chi, ocekavane = chi2_contingency(tab[["ano", "ne"]])
+    print(f"\n{lokalita}:")
+    print(tab)
+    print(f"χ² = {chi2:.1f}, df = {df_chi}, p = {p:.1e}, min. očekávaná četnost = {ocekavane.min():.0f}"
+          f" ({'podmínka > 5 splněna' if ocekavane.min() > 5 else 'POZOR: podmínka > 5 nesplněna'})")
