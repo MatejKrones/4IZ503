@@ -121,6 +121,8 @@ vzniknou stejná data a stejná kontrolní čísla). Diagram toku dat je v [`doc
 | 13 | `python src/13_4ft_vulnerable.py` | úloha 3: 4ft-Miner pro nehody s motocyklem, chodcem a cyklistou (mimo `run_etl.py`) | výpis v terminálu |
 | 14 | `python src/14_cf_miner.py` | úloha 4: CF-Miner, kde se mění rozložení následků nehod (mimo `run_etl.py`) | výpis v terminálu |
 | 15 | `python src/15_sd4ft.py` | úloha 5: SD4ft-Miner, za jakých okolností Praha bezpečnější není (mimo `run_etl.py`) | výpis v terminálu |
+| 16 | `python src/16_decision_tree.py` | úloha 6: rozhodovací strom (varianty A a B, listy s podíly těžkých; mimo `run_etl.py`) | výpis v terminálu |
+| 17 | `python src/17_logit.py` | úloha 7: logistická regrese (OR s intervaly, srovnání se stromem A; mimo `run_etl.py`) | `docs/logit_or.csv`, `docs/img/logit_or.png` |
 
 Kroky `07_test_weather_timing.py` a `07_join_weather.py` mají stejné číslo; test se pouští první. Každý krok 03–09 ukládá svá kontrolní
 čísla do `data/interim/checks_<skript>.json` (`src/etl_checks.py`), ze kterých krok 10 sestaví report; krok 10 skončí chybou, pokud

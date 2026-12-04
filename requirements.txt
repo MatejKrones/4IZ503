@@ -6,3 +6,6 @@ geopandas>=1.0
 pyproj
 cleverminer
 scikit-learn
+statsmodels
+matplotlib
+scipy
