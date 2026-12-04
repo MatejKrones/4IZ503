@@ -1,0 +1,102 @@
+matice: 85518 nehod, po vyřazení neznámé denní doby 72085, těžkých 1803
+trénink 50459 nehod (1262 těžkých), test 21626 nehod (541 těžkých)
+
+Reference: lokalita = v obci; druh_komunikace = komunikace místní; smerove_pomery = přímý úsek; viditelnost_kratce = den, nezhoršená; stav_povrchu = povrch suchý (neznečištěný); denni_doba = odpoledne; pricina_podskupina = nevěnování se řízení; snih_rano_kat = bez sněhu
+
+Všechny koeficienty seřazené podle OR (nehod a těžkých z trénovacích dat):
+           atribut                                                                            kategorie    OR  OR_dolni  OR_horni         p  nehod  tezkych
+      ucast_chodce                                                                                  ano  18.1      15.2      21.7 1.81e-227   2108      283
+   ucast_motocyklu                                                                                  ano  6.39      5.44       7.5 6.62e-114   2744      292
+    ucast_cyklisty                                                                                  ano   4.7      3.92      5.64  1.09e-62   2863      196
+     snih_rano_kat                                                                              neznámá   3.3     0.431      25.3      0.25     27        1
+          lokalita                                                                            mimo obec  2.48      2.11       2.9  6.91e-29  16177      621
+pricina_podskupina                                                                nesprávné předjíždění  1.97      1.38      2.83  0.000209    848       44
+pricina_podskupina                                                             nedání přednosti v jízdě  1.82      1.45      2.27  1.89e-07   7551      359
+   druh_komunikace                                                                     silnice 1. třídy  1.77      1.47      2.13  1.92e-09   6856      266
+        denni_doba                                                                                  noc  1.66      1.24      2.24  0.000725   3774      105
+   druh_komunikace                                        komunikace účelová (polní a lesní cesty atd.)  1.65     0.789      3.45     0.184    140        9
+    smerove_pomery přímý úsek po projetí zatáčkou (do vzdálenosti cca 100 m od optického konce zatáčky)  1.63      1.29      2.07  4.71e-05   2413      105
+pricina_podskupina                                                           nepřiměřená rychlost jízdy   1.6      1.28         2  4.17e-05   8240      303
+    smerove_pomery                                                    křižovatka průsečná - čtyřramenná  1.56      1.25      1.95  9.63e-05   3605      151
+       alkohol_ano                                                                                  ano  1.44      1.16       1.8   0.00114   3066      111
+   druh_komunikace                                                                     silnice 2. třídy  1.39      1.16      1.66  0.000278   8104      291
+        denni_doba                                                                                večer  1.36      1.03      1.81    0.0314   4741      117
+    smerove_pomery                                                        křižovatka pěti a víceramenná  1.31     0.309      5.55     0.714     60        2
+    smerove_pomery                                                      křižovatka styková - tříramenná  1.28      1.03      1.58    0.0228   4154      154
+   druh_komunikace                                                                              dálnice  1.28     0.936      1.75     0.122   2638       61
+    smerove_pomery                                                                              zatáčka  1.25      1.04      1.51    0.0174   6662      222
+      stav_povrchu                                              jiný stav povrchu vozovky v době nehody  1.21     0.694      2.11     0.501    565       14
+     snih_rano_kat                                                                          sníh > 0 cm   1.2     0.885      1.63      0.24   3216       57
+        denni_doba                                                                             podvečer  1.15     0.976      1.36    0.0935  11569      350
+   druh_komunikace                                                                     silnice 3. třídy  1.13     0.933      1.37      0.21   7359      216
+viditelnost_kratce                                                                 den, soumrak/svítání  1.13      0.85      1.49      0.41   2367       69
+pricina_podskupina                                                          jiný nesprávný způsob jízdy  1.08     0.874      1.34     0.463  12651      214
+viditelnost_kratce                                                                den, zhoršená počasím  1.08     0.806      1.43     0.622   3546       77
+viditelnost_kratce                                                           noc s osvětlením, zhoršená  1.05     0.671      1.64      0.83   1149       29
+        denni_doba                                                                                 ráno  1.04     0.847      1.28     0.703   7197      153
+        denni_doba                                                                            dopoledne  1.02     0.846      1.23     0.847   9236      193
+      stav_povrchu                          povrch suchý (znečištěný (písek, prach, listí, štěrk atd.)) 0.973     0.619      1.53     0.905    511       23
+pricina_podskupina                                                                   nezvládnutí řízení 0.955     0.709      1.29     0.759   3488       71
+viditelnost_kratce                                                                    noc bez osvětlení  0.93     0.703      1.23     0.612   3692      108
+viditelnost_kratce                                                                     noc s osvětlením 0.814     0.619      1.07     0.142   5338       95
+      stav_povrchu                                                                         povrch mokrý 0.788     0.648     0.959    0.0172  10167      221
+viditelnost_kratce                                                          noc bez osvětlení, zhoršená 0.711     0.432      1.17     0.179   1045       21
+pricina_podskupina                                                                     otáčení, couvání 0.656     0.443     0.974    0.0363   4808       32
+      stav_povrchu                                                                                 jiné 0.571     0.178      1.83     0.346    157        3
+      stav_povrchu                                        na vozovce je náledí, ujetý sníh (- posypané) 0.563     0.285      1.12    0.0996    684       10
+pricina_podskupina                                                                   nezaviněná řidičem 0.545     0.406     0.732  5.59e-05   3118       79
+   druh_komunikace                           komunikace účelová (ostatní (parkoviště, odpočívky apod.)) 0.517      0.19      1.41     0.197    829        4
+      stav_povrchu                                              souvislá sněhová vrstva, rozbředlý sníh 0.392     0.121      1.27     0.119    307        3
+    smerove_pomery                                                                       kruhový objezd 0.382     0.194     0.751   0.00531    741        9
+      stav_povrchu                                      na vozovce je náledí, ujetý sníh (- neposypané) 0.374     0.191     0.731   0.00406   1148       10
+pricina_podskupina                                                             technická závada vozidla  0.23    0.0316      1.67     0.146    208        1
+
+Jen p < 0,05:
+           atribut                                                                            kategorie    OR  OR_dolni  OR_horni         p  nehod  tezkych
+      ucast_chodce                                                                                  ano  18.1      15.2      21.7 1.81e-227   2108      283
+   ucast_motocyklu                                                                                  ano  6.39      5.44       7.5 6.62e-114   2744      292
+    ucast_cyklisty                                                                                  ano   4.7      3.92      5.64  1.09e-62   2863      196
+          lokalita                                                                            mimo obec  2.48      2.11       2.9  6.91e-29  16177      621
+pricina_podskupina                                                                nesprávné předjíždění  1.97      1.38      2.83  0.000209    848       44
+pricina_podskupina                                                             nedání přednosti v jízdě  1.82      1.45      2.27  1.89e-07   7551      359
+   druh_komunikace                                                                     silnice 1. třídy  1.77      1.47      2.13  1.92e-09   6856      266
+        denni_doba                                                                                  noc  1.66      1.24      2.24  0.000725   3774      105
+    smerove_pomery přímý úsek po projetí zatáčkou (do vzdálenosti cca 100 m od optického konce zatáčky)  1.63      1.29      2.07  4.71e-05   2413      105
+pricina_podskupina                                                           nepřiměřená rychlost jízdy   1.6      1.28         2  4.17e-05   8240      303
+    smerove_pomery                                                    křižovatka průsečná - čtyřramenná  1.56      1.25      1.95  9.63e-05   3605      151
+       alkohol_ano                                                                                  ano  1.44      1.16       1.8   0.00114   3066      111
+   druh_komunikace                                                                     silnice 2. třídy  1.39      1.16      1.66  0.000278   8104      291
+        denni_doba                                                                                večer  1.36      1.03      1.81    0.0314   4741      117
+    smerove_pomery                                                      křižovatka styková - tříramenná  1.28      1.03      1.58    0.0228   4154      154
+    smerove_pomery                                                                              zatáčka  1.25      1.04      1.51    0.0174   6662      222
+      stav_povrchu                                                                         povrch mokrý 0.788     0.648     0.959    0.0172  10167      221
+pricina_podskupina                                                                     otáčení, couvání 0.656     0.443     0.974    0.0363   4808       32
+pricina_podskupina                                                                   nezaviněná řidičem 0.545     0.406     0.732  5.59e-05   3118       79
+    smerove_pomery                                                                       kruhový objezd 0.382     0.194     0.751   0.00531    741        9
+      stav_povrchu                                      na vozovce je náledí, ujetý sníh (- neposypané) 0.374     0.191     0.731   0.00406   1148       10
+
+Pozorování: 50459, McFaddenovo pseudo R²: 0.1685, konvergence: True
+
+Upozornění na extrémní odhady (0 těžkých nehod v kategorii nebo horní/dolní mez OR > 100):
+žádné
+
+Test: ROC AUC 0.817 | balanced accuracy 0.739 (práh = podíl těžkých v tréninku 0.0250) | strom A: 0,784 / 0,713
+graf uložen: docs/img/logit_or.png
+
+Šířka 95% intervalu OR na log škále (ln horní/dolní) – průměr za atribut, bez kategorií s 0 těžkých:
+atribut
+snih_rano_kat         2.34
+stav_povrchu          1.40
+pricina_podskupina    1.00
+smerove_pomery        0.99
+druh_komunikace       0.87
+viditelnost_kratce    0.69
+denni_doba            0.45
+alkohol_ano           0.44
+ucast_cyklisty        0.36
+ucast_chodce          0.35
+lokalita              0.32
+ucast_motocyklu       0.32
+
+OR lokalita (mimo obec) s druh_komunikace: 2.48 (2.11-2.90)
+OR lokalita (mimo obec) bez druh_komunikace: 2.95 (2.56-3.40)

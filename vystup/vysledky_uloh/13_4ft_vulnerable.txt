@@ -1,0 +1,101 @@
+Cleverminer version  1.2.8
+vstup: 85518 řádků, NaN: 0
+
+====================================================================================================
+Podmínka ucast_motocyklu = ano: 3944 nehod, těžký následek 10.4 %, těžkých nehod 411; Base >= 50, aad >= 0.5
+Cleverminer version 1.2.8.
+Starting data preparation ...
+Automatically reordering numeric categories ...
+Automatically reordering numeric categories ...done
+Encoding columns into bit-form...
+Encoding columns into bit-form...done
+Data preparation finished.
+Will go for  4ftMiner
+Starting to mine rules.
+  0%|                                                    |Elapsed Time: 0:00:00
+100%|####################################################|Elapsed Time: 0:00:00
+Done. Total verifications : 74, rules 7, times: prep 0.10sec, processing 0.07sec
+
+CleverMiner task processing summary:
+
+Task type : 4ftMiner
+Number of verifications : 74
+Number of rules : 7
+Total time needed : 00h 00m 00s
+Time of data preparation : 00h 00m 00s
+Time of rule mining : 00h 00m 00s
+
+
+List of rules:
+RULEID BASE  CONF  AAD    Rule
+     1    61 0.171 +0.640 lokalita(mimo obec) & druh_komunikace(silnice 1. třídy) => tezky_nasledek(ano) | ucast_motocyklu(ano)
+     2    54 0.265 +1.540 lokalita(mimo obec) & pricina_podskupina(nedání přednosti v jízdě) => tezky_nasledek(ano) | ucast_motocyklu(ano)
+     3    92 0.167 +0.602 lokalita(mimo obec) & nejmladsi_ridic_jezdec_kat(25–44) => tezky_nasledek(ano) | ucast_motocyklu(ano)
+     4    56 0.168 +0.609 lokalita(mimo obec) & mesic(srpen) => tezky_nasledek(ano) | ucast_motocyklu(ano)
+     5    73 0.159 +0.530 smerove_pomery(křižovatka styková - tříramenná) & pricina_podskupina(nedání přednosti v jízdě) => tezky_nasledek(ano) | ucast_motocyklu(ano)
+     6    52 0.160 +0.531 denni_doba(podvečer) & pricina_podskupina(nedání přednosti v jízdě) => tezky_nasledek(ano) | ucast_motocyklu(ano)
+     7    85 0.173 +0.665 pricina_podskupina(nedání přednosti v jízdě) & nejmladsi_ridic_jezdec_kat(25–44) => tezky_nasledek(ano) | ucast_motocyklu(ano)
+
+
+====================================================================================================
+Podmínka ucast_chodce = ano: 2999 nehod, těžký následek 12.9 %, těžkých nehod 388; Base >= 50, aad >= 0.5
+Cleverminer version 1.2.8.
+Starting data preparation ...
+Automatically reordering numeric categories ...
+Automatically reordering numeric categories ...done
+Encoding columns into bit-form...
+Encoding columns into bit-form...done
+Data preparation finished.
+Will go for  4ftMiner
+Starting to mine rules.
+  0%|                                                    |Elapsed Time: 0:00:00
+100%|####################################################|Elapsed Time: 0:00:00
+Done. Total verifications : 55, rules 3, times: prep 0.11sec, processing 0.03sec
+
+CleverMiner task processing summary:
+
+Task type : 4ftMiner
+Number of verifications : 55
+Number of rules : 3
+Total time needed : 00h 00m 00s
+Time of data preparation : 00h 00m 00s
+Time of rule mining : 00h 00m 00s
+
+
+List of rules:
+RULEID BASE  CONF  AAD    Rule
+     1    55 0.263 +1.034 lokalita(mimo obec) => tezky_nasledek(ano) | ucast_chodce(ano)
+     2    59 0.199 +0.541 druh_komunikace(silnice 1. třídy) => tezky_nasledek(ano) | ucast_chodce(ano)
+     3    58 0.216 +0.673 mesic(leden) => tezky_nasledek(ano) | ucast_chodce(ano)
+
+
+====================================================================================================
+Podmínka ucast_cyklisty = ano: 4113 nehod, těžký následek 7.3 %, těžkých nehod 299; Base >= 40, aad >= 0.5
+Cleverminer version 1.2.8.
+Starting data preparation ...
+Automatically reordering numeric categories ...
+Automatically reordering numeric categories ...done
+Encoding columns into bit-form...
+Encoding columns into bit-form...done
+Data preparation finished.
+Will go for  4ftMiner
+Starting to mine rules.
+  0%|                                                    |Elapsed Time: 0:00:00
+100%|####################################################|Elapsed Time: 0:00:00
+Done. Total verifications : 56, rules 2, times: prep 0.11sec, processing 0.03sec
+
+CleverMiner task processing summary:
+
+Task type : 4ftMiner
+Number of verifications : 56
+Number of rules : 2
+Total time needed : 00h 00m 00s
+Time of data preparation : 00h 00m 00s
+Time of rule mining : 00h 00m 00s
+
+
+List of rules:
+RULEID BASE  CONF  AAD    Rule
+     1   106 0.113 +0.559 lokalita(mimo obec) => tezky_nasledek(ano) | ucast_cyklisty(ano)
+     2    85 0.111 +0.522 lokalita(mimo obec) & viditelnost_kratce(den, nezhoršená) => tezky_nasledek(ano) | ucast_cyklisty(ano)
+

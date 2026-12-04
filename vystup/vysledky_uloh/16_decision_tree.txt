@@ -1,0 +1,148 @@
+matice: 85518 nehod, těžkých 1827
+po vyřazení neznámé denní doby: 72085 nehod (13433 vyřazeno)
+
+==============================================================================================================
+A) všechny nehody: 72085 nehod, těžkých 1803 (2.50 %)
+trénink 50459 nehod, test 21626 nehod (těžkých v testu: 541)
+trénink  ROC AUC 0.803 | balanced accuracy 0.727 | recall 0.593 | precision 0.099
+test     ROC AUC 0.784 | balanced accuracy 0.713 | recall 0.560 | precision 0.097
+
+export_text (class 0 = bez těžkého následku, 1 = těžký následek):
+|--- ucast_chodce_ano <= 0.50
+|   |--- ucast_motocyklu_ano <= 0.50
+|   |   |--- ucast_cyklisty_ano <= 0.50
+|   |   |   |--- lokalita_mimo obec <= 0.50
+|   |   |   |   |--- class: 0
+|   |   |   |--- lokalita_mimo obec >  0.50
+|   |   |   |   |--- class: 0
+|   |   |--- ucast_cyklisty_ano >  0.50
+|   |   |   |--- lokalita_v obci <= 0.50
+|   |   |   |   |--- class: 1
+|   |   |   |--- lokalita_v obci >  0.50
+|   |   |   |   |--- class: 1
+|   |--- ucast_motocyklu_ano >  0.50
+|   |   |--- lokalita_v obci <= 0.50
+|   |   |   |--- pocet_vozidel_kat_1 <= 0.50
+|   |   |   |   |--- class: 1
+|   |   |   |--- pocet_vozidel_kat_1 >  0.50
+|   |   |   |   |--- class: 1
+|   |   |--- lokalita_v obci >  0.50
+|   |   |   |--- pricina_podskupina_nedání přednosti v jízdě <= 0.50
+|   |   |   |   |--- class: 1
+|   |   |   |--- pricina_podskupina_nedání přednosti v jízdě >  0.50
+|   |   |   |   |--- class: 1
+|--- ucast_chodce_ano >  0.50
+|   |--- viditelnost_kratce_den, nezhoršená <= 0.50
+|   |   |--- druh_komunikace_komunikace místní <= 0.50
+|   |   |   |--- class: 1
+|   |   |--- druh_komunikace_komunikace místní >  0.50
+|   |   |   |--- class: 1
+|   |--- viditelnost_kratce_den, nezhoršená >  0.50
+|   |   |--- pricina_podskupina_nezaviněná řidičem <= 0.50
+|   |   |   |--- pricina_podskupina_nedání přednosti v jízdě <= 0.50
+|   |   |   |   |--- class: 1
+|   |   |   |--- pricina_podskupina_nedání přednosti v jízdě >  0.50
+|   |   |   |   |--- class: 1
+|   |   |--- pricina_podskupina_nezaviněná řidičem >  0.50
+|   |   |   |--- class: 1
+
+Důležitost atributů (součet přes kategorie, jen nenulové):
+ucast_motocyklu       0.312
+ucast_chodce          0.260
+lokalita              0.223
+ucast_cyklisty        0.191
+pricina_podskupina    0.008
+pocet_vozidel_kat     0.004
+viditelnost_kratce    0.002
+druh_komunikace       0.000
+
+Listy stromu seřazené podle podílu těžkých nehod (podíl v %, test = 30 % dat, vse = všechny nehody):
+list 11 třída 1 | test   192 nehod,  34 těžkých,  17.7 % | vše   696 nehod, 146 těžkých,  21.0 % | NE ucast_chodce_ano & ANO ucast_motocyklu_ano & NE lokalita_v obci & NE pocet_vozidel_kat_1
+list 18 třída 1 | test   115 nehod,  22 těžkých,  19.1 % | vše   429 nehod,  83 těžkých,  19.3 % | ANO ucast_chodce_ano & NE viditelnost_kratce_den, nezhoršená & NE druh_komunikace_komunikace místní
+list 19 třída 1 | test   167 nehod,  25 těžkých,  15.0 % | vše   590 nehod,  95 těžkých,  16.1 % | ANO ucast_chodce_ano & NE viditelnost_kratce_den, nezhoršená & ANO druh_komunikace_komunikace místní
+list 23 třída 1 | test   159 nehod,  19 těžkých,  11.9 % | vše   535 nehod,  72 těžkých,  13.5 % | ANO ucast_chodce_ano & ANO viditelnost_kratce_den, nezhoršená & NE pricina_podskupina_nezaviněná řidičem & ANO pricina_podskupina_nedání přednosti v jízdě
+list 15 třída 1 | test   267 nehod,  35 těžkých,  13.1 % | vše   907 nehod, 111 těžkých,  12.2 % | NE ucast_chodce_ano & ANO ucast_motocyklu_ano & ANO lokalita_v obci & ANO pricina_podskupina_nedání přednosti v jízdě
+list 22 třída 1 | test   220 nehod,  24 těžkých,  10.9 % | vše   799 nehod,  94 těžkých,  11.8 % | ANO ucast_chodce_ano & ANO viditelnost_kratce_den, nezhoršená & NE pricina_podskupina_nezaviněná řidičem & NE pricina_podskupina_nedání přednosti v jízdě
+list  7 třída 1 | test   263 nehod,  29 těžkých,  11.0 % | vše   883 nehod,  95 těžkých,  10.8 % | NE ucast_chodce_ano & NE ucast_motocyklu_ano & ANO ucast_cyklisty_ano & NE lokalita_v obci
+list 12 třída 1 | test   251 nehod,  26 těžkých,  10.4 % | vše   818 nehod,  74 těžkých,   9.0 % | NE ucast_chodce_ano & ANO ucast_motocyklu_ano & NE lokalita_v obci & ANO pocet_vozidel_kat_1
+list 24 třída 1 | test   193 nehod,  10 těžkých,   5.2 % | vše   609 nehod,  39 těžkých,   6.4 % | ANO ucast_chodce_ano & ANO viditelnost_kratce_den, nezhoršená & ANO pricina_podskupina_nezaviněná řidičem
+list  8 třída 1 | test   876 nehod,  61 těžkých,   7.0 % | vše  3002 nehod, 174 těžkých,   5.8 % | NE ucast_chodce_ano & NE ucast_motocyklu_ano & ANO ucast_cyklisty_ano & ANO lokalita_v obci
+list 14 třída 1 | test   415 nehod,  18 těžkých,   4.3 % | vše  1408 nehod,  68 těžkých,   4.8 % | NE ucast_chodce_ano & ANO ucast_motocyklu_ano & ANO lokalita_v obci & NE pricina_podskupina_nedání přednosti v jízdě
+list  5 třída 0 | test  6212 nehod, 155 těžkých,   2.5 % | vše 20543 nehod, 509 těžkých,   2.5 % | NE ucast_chodce_ano & NE ucast_motocyklu_ano & NE ucast_cyklisty_ano & ANO lokalita_mimo obec
+list  4 třída 0 | test 12296 nehod,  83 těžkých,   0.7 % | vše 40866 nehod, 243 těžkých,   0.6 % | NE ucast_chodce_ano & NE ucast_motocyklu_ano & NE ucast_cyklisty_ano & NE lokalita_mimo obec
+
+bez zranitelných účastníků: 61409 nehod (85.2 % z 72085)
+
+==============================================================================================================
+B) bez zranitelných účastníků (bez chodce, motocyklu, cyklisty): 61409 nehod, těžkých 752 (1.22 %)
+trénink 42986 nehod, test 18423 nehod (těžkých v testu: 226)
+trénink  ROC AUC 0.762 | balanced accuracy 0.692 | recall 0.673 | precision 0.028
+test     ROC AUC 0.750 | balanced accuracy 0.692 | recall 0.673 | precision 0.028
+
+export_text (class 0 = bez těžkého následku, 1 = těžký následek):
+|--- lokalita_mimo obec <= 0.50
+|   |--- pricina_podskupina_otáčení, couvání <= 0.50
+|   |   |--- smerove_pomery_přímý úsek <= 0.50
+|   |   |   |--- denni_doba_ráno <= 0.50
+|   |   |   |   |--- class: 0
+|   |   |   |--- denni_doba_ráno >  0.50
+|   |   |   |   |--- class: 0
+|   |   |--- smerove_pomery_přímý úsek >  0.50
+|   |   |   |--- druh_komunikace_komunikace místní <= 0.50
+|   |   |   |   |--- class: 0
+|   |   |   |--- druh_komunikace_komunikace místní >  0.50
+|   |   |   |   |--- class: 0
+|   |--- pricina_podskupina_otáčení, couvání >  0.50
+|   |   |--- smerove_pomery_přímý úsek <= 0.50
+|   |   |   |--- class: 0
+|   |   |--- smerove_pomery_přímý úsek >  0.50
+|   |   |   |--- druh_komunikace_komunikace místní <= 0.50
+|   |   |   |   |--- class: 0
+|   |   |   |--- druh_komunikace_komunikace místní >  0.50
+|   |   |   |   |--- class: 0
+|--- lokalita_mimo obec >  0.50
+|   |--- pricina_podskupina_nezaviněná řidičem <= 0.50
+|   |   |--- pocet_vozidel_kat_1 <= 0.50
+|   |   |   |--- smerove_pomery_přímý úsek <= 0.50
+|   |   |   |   |--- class: 1
+|   |   |   |--- smerove_pomery_přímý úsek >  0.50
+|   |   |   |   |--- class: 1
+|   |   |--- pocet_vozidel_kat_1 >  0.50
+|   |   |   |--- stav_povrchu_povrch suchý (neznečištěný) <= 0.50
+|   |   |   |   |--- class: 1
+|   |   |   |--- stav_povrchu_povrch suchý (neznečištěný) >  0.50
+|   |   |   |   |--- class: 1
+|   |--- pricina_podskupina_nezaviněná řidičem >  0.50
+|   |   |--- viditelnost_kratce_noc bez osvětlení <= 0.50
+|   |   |   |--- druh_komunikace_silnice 2. třídy <= 0.50
+|   |   |   |   |--- class: 0
+|   |   |   |--- druh_komunikace_silnice 2. třídy >  0.50
+|   |   |   |   |--- class: 0
+|   |   |--- viditelnost_kratce_noc bez osvětlení >  0.50
+|   |   |   |--- class: 0
+
+Důležitost atributů (součet přes kategorie, jen nenulové):
+lokalita              0.551
+pricina_podskupina    0.252
+smerove_pomery        0.091
+druh_komunikace       0.036
+pocet_vozidel_kat     0.031
+stav_povrchu          0.026
+denni_doba            0.010
+viditelnost_kratce    0.002
+
+Listy stromu seřazené podle podílu těžkých nehod (podíl v %, test = 30 % dat, vse = všechny nehody):
+list 17 třída 1 | test  1061 nehod,  53 těžkých,   5.0 % | vše  3592 nehod, 183 těžkých,   5.1 % | ANO lokalita_mimo obec & NE pricina_podskupina_nezaviněná řidičem & NE pocet_vozidel_kat_1 & NE smerove_pomery_přímý úsek
+list 21 třída 1 | test  1456 nehod,  34 těžkých,   2.3 % | vše  4754 nehod, 124 těžkých,   2.6 % | ANO lokalita_mimo obec & NE pricina_podskupina_nezaviněná řidičem & ANO pocet_vozidel_kat_1 & ANO stav_povrchu_povrch suchý (neznečištěný)
+list 18 třída 1 | test  1608 nehod,  43 těžkých,   2.7 % | vše  5338 nehod, 137 těžkých,   2.6 % | ANO lokalita_mimo obec & NE pricina_podskupina_nezaviněná řidičem & NE pocet_vozidel_kat_1 & ANO smerove_pomery_přímý úsek
+list 20 třída 1 | test  1288 nehod,  22 těžkých,   1.7 % | vše  4329 nehod,  62 těžkých,   1.4 % | ANO lokalita_mimo obec & NE pricina_podskupina_nezaviněná řidičem & ANO pocet_vozidel_kat_1 & NE stav_povrchu_povrch suchý (neznečištěný)
+list  4 třída 0 | test  2903 nehod,  32 těžkých,   1.1 % | vše  9552 nehod, 111 těžkých,   1.2 % | NE lokalita_mimo obec & NE pricina_podskupina_otáčení, couvání & NE smerove_pomery_přímý úsek & NE denni_doba_ráno
+list  7 třída 0 | test  1909 nehod,  12 těžkých,   0.6 % | vše  6283 nehod,  50 těžkých,   0.8 % | NE lokalita_mimo obec & NE pricina_podskupina_otáčení, couvání & ANO smerove_pomery_přímý úsek & NE druh_komunikace_komunikace místní
+list  5 třída 0 | test   547 nehod,   7 těžkých,   1.3 % | vše  1769 nehod,  14 těžkých,   0.8 % | NE lokalita_mimo obec & NE pricina_podskupina_otáčení, couvání & NE smerove_pomery_přímý úsek & ANO denni_doba_ráno
+list 10 třída 0 | test   140 nehod,   1 těžkých,   0.7 % | vše   446 nehod,   2 těžkých,   0.4 % | NE lokalita_mimo obec & ANO pricina_podskupina_otáčení, couvání & NE smerove_pomery_přímý úsek
+list  8 třída 0 | test  5052 nehod,  21 těžkých,   0.4 % | vše 17090 nehod,  66 těžkých,   0.4 % | NE lokalita_mimo obec & NE pricina_podskupina_otáčení, couvání & ANO smerove_pomery_přímý úsek & ANO druh_komunikace_komunikace místní
+list 25 třída 0 | test   123 nehod,   0 těžkých,   0.0 % | vše   425 nehod,   1 těžkých,   0.2 % | ANO lokalita_mimo obec & ANO pricina_podskupina_nezaviněná řidičem & NE viditelnost_kratce_noc bez osvětlení & ANO druh_komunikace_silnice 2. třídy
+list 24 třída 0 | test   278 nehod,   0 těžkých,   0.0 % | vše   872 nehod,   1 těžkých,   0.1 % | ANO lokalita_mimo obec & ANO pricina_podskupina_nezaviněná řidičem & NE viditelnost_kratce_noc bez osvětlení & NE druh_komunikace_silnice 2. třídy
+list 26 třída 0 | test   353 nehod,   1 těžkých,   0.3 % | vše  1233 nehod,   1 těžkých,   0.1 % | ANO lokalita_mimo obec & ANO pricina_podskupina_nezaviněná řidičem & ANO viditelnost_kratce_noc bez osvětlení
+list 12 třída 0 | test   224 nehod,   0 těžkých,   0.0 % | vše   703 nehod,   0 těžkých,   0.0 % | NE lokalita_mimo obec & ANO pricina_podskupina_otáčení, couvání & ANO smerove_pomery_přímý úsek & NE druh_komunikace_komunikace místní
+list 13 třída 0 | test  1481 nehod,   0 těžkých,   0.0 % | vše  5023 nehod,   0 těžkých,   0.0 % | NE lokalita_mimo obec & ANO pricina_podskupina_otáčení, couvání & ANO smerove_pomery_přímý úsek & ANO druh_komunikace_komunikace místní

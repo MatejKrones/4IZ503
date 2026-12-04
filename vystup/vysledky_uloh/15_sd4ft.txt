@@ -1,0 +1,54 @@
+Cleverminer version  1.2.8
+praha = ano: 11029 nehod, těžkých 175 (1.59 %)
+praha = ne: 74489 nehod, těžkých 1652 (2.22 %)
+Cleverminer version 1.2.8.
+Starting data preparation ...
+Automatically reordering numeric categories ...
+Automatically reordering numeric categories ...done
+Encoding columns into bit-form...
+Encoding columns into bit-form...done
+Data preparation finished.
+Will go for  SD4ftMiner
+Starting to mine rules.
+  0%|                                                    |Elapsed Time: 0:00:00
+100%|####################################################|Elapsed Time: 0:00:00
+Done. Total verifications : 309, rules 25, times: prep 0.10sec, processing 0.09sec
+
+CleverMiner task processing summary:
+
+Task type : SD4ftMiner
+Number of verifications : 309
+Number of rules : 25
+Total time needed : 00h 00m 00s
+Time of data preparation : 00h 00m 00s
+Time of rule mining : 00h 00m 00s
+
+
+List of rules:
+RULEID BASE1 BASE2 RatioConf DeltaConf Rule
+     1   174   429    1.304    +0.004  druh_komunikace(komunikace místní) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+     2    28    50    1.616    +0.016  druh_komunikace(komunikace místní) & smerove_pomery(křižovatka styková - tříramenná) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+     3    99   265    1.263    +0.002  druh_komunikace(komunikace místní) & smerove_pomery(přímý úsek) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+     4   108   313    1.130    +0.002  druh_komunikace(komunikace místní) & viditelnost_kratce(den, nezhoršená) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+     5    38    46    2.173    +0.010  druh_komunikace(komunikace místní) & viditelnost_kratce(noc s osvětlením) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+     6    25    64    1.066    +0.001  druh_komunikace(komunikace místní) & denni_doba(dopoledne) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+     7    39   102    1.027    +0.000  druh_komunikace(komunikace místní) & denni_doba(odpoledne) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+     8    20    32    1.393    +0.006  druh_komunikace(komunikace místní) & denni_doba(večer) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+     9    29    32    2.002    +0.038  druh_komunikace(komunikace místní) & pricina_podskupina(nezaviněná řidičem) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    10    81   154    1.293    +0.033  druh_komunikace(komunikace místní) & ucast_chodce(ano) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    11    46    71    1.018    +0.001  druh_komunikace(komunikace místní) & ucast_motocyklu(ano) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    12    28   200    1.097    +0.004  smerove_pomery(křižovatka styková - tříramenná) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    13    23   161    1.057    +0.002  smerove_pomery(křižovatka styková - tříramenná) & viditelnost_kratce(den, nezhoršená) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    14    26   135    1.104    +0.005  smerove_pomery(křižovatka styková - tříramenná) & pricina_podskupina(nedání přednosti v jízdě) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    15    26    59    1.679    +0.007  smerove_pomery(přímý úsek) & viditelnost_kratce(noc s osvětlením) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    16    27    67    4.143    +0.059  smerove_pomery(přímý úsek) & pricina_podskupina(nezaviněná řidičem) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    17    62   238    1.113    +0.014  smerove_pomery(přímý úsek) & ucast_chodce(ano) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    18    41   168    1.094    +0.010  viditelnost_kratce(den, nezhoršená) & ucast_chodce(ano) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    19    39   100    1.575    +0.007  viditelnost_kratce(noc s osvětlením) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    20    25    45    1.613    +0.091  viditelnost_kratce(noc s osvětlením) & ucast_chodce(ano) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    21    29    72    1.486    +0.057  denni_doba(podvečer) & ucast_chodce(ano) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    22    40    91    1.521    +0.068  pricina_podskupina(nedání přednosti v jízdě) & ucast_chodce(ano) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    23    29    81    3.875    +0.056  pricina_podskupina(nezaviněná řidičem) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    24    25    62    1.213    +0.020  pricina_podskupina(nezaviněná řidičem) & ucast_chodce(ano) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+    25    81   307    1.157    +0.020  ucast_chodce(ano) => tezky_nasledek(ano) | --- : praha(ano) x praha(ne)
+
