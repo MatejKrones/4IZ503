@@ -1,7 +1,6 @@
 """Rychlý přehled surových dat: pro každý soubor v data/raw vypíše řádky, sloupce a ukázku.
 
 Spuštění z kořene repozitáře:  python src/00_inspect_raw.py > docs/raw_profile.txt
-Výstup (docs/raw_profile.txt) pošli Claudovi – podle něj se navrhne ETL.
 Soubory PČR (.xls) jsou ve skutečnosti HTML tabulky; denní soubory ČHMÚ se jen shrnují.
 """
 import re
