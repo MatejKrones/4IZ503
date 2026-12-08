@@ -16,5 +16,5 @@ Zadání úloh (antecedent, sukcedent, kvantifikátory) je v docstringu na zač�
 Obrázky vznikly skriptem make_screenshots.py (spuštění z kořene repozitáře: `.venv/bin/python vystup/make_screenshots.py`).
 
 ## Chybí (nelze vygenerovat z kódu)
-- Power BI: pohled Model a 3 stránky dashboardu (pbi_*.png) – je potřeba exportovat/snímknout z Power BI Desktop (powerbi/4IZ503.pbix).
+- Power BI: pohled Model a 3 stránky dashboardu (pbi_*.png) – je potřeba exportovat/screenshot z Power BI Desktop (powerbi/4IZ503.pbix).
 - Volitelně screenshot diagramu workflow z GitHubu.
